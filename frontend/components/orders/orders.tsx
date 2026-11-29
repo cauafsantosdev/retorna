@@ -16,6 +16,7 @@ import {
   type QuoteSummary,
 } from "@/lib/operations";
 import type { Gallery } from "@/lib/evidence";
+import type { LinkStatus } from "@/lib/portal";
 import {
   currency,
   dateTime,
@@ -34,6 +35,7 @@ import {
 } from "./shared";
 import { ChecklistSelect, OrderChecklist } from "./checklist";
 import { Evidences } from "./evidence";
+import { PortalLink } from "./portal-link";
 
 export function OrderForm({
   csrf,
@@ -166,7 +168,7 @@ const notesLabels = {
   diagnosis: "Diagnóstico",
   internal_note: "Observação interna",
   public_note: "Observação pública",
-  instructions: "Instruções de retirada ou entrega",
+  instructions: "Instruções públicas de retirada ou entrega",
   wait_reason: "Motivo de espera",
 };
 const localTime = new Intl.DateTimeFormat("sv-SE", {
@@ -203,6 +205,7 @@ function OperationalNotes({
           "PUT",
           {
             ...Object.fromEntries(data),
+            publish_wait_reason: data.has("publish_wait_reason"),
             due_at: due ? `${due}:00-03:00` : null,
           },
           saved,
@@ -222,7 +225,7 @@ function OperationalNotes({
             />
           </Label>
         ))}
-        <Label label="Prazo estimado (São Paulo)">
+        <Label label="Prazo informado ao cliente (São Paulo)">
           <input
             type="datetime-local"
             className={input}
@@ -234,6 +237,15 @@ function OperationalNotes({
             }
           />
         </Label>
+        <label className="flex min-h-11 items-center gap-2 text-sm font-medium">
+          <input
+            name="publish_wait_reason"
+            type="checkbox"
+            defaultChecked={order.publish_wait_reason}
+            className="size-4 accent-primary"
+          />
+          Mostrar o motivo de espera no portal
+        </label>
       </fieldset>
       {editable && (
         <Submit busy={mutation.busy}>Salvar dados do atendimento</Submit>
@@ -328,15 +340,18 @@ export function OrderPanel({
   permissions,
   gallery,
   templates,
+  portalLink,
 }: {
   initial: Order;
   csrf: string;
   permissions: string[];
   gallery: Gallery;
   templates?: ChecklistTemplate[];
+  portalLink?: LinkStatus;
 }) {
   const [order, setOrder] = useState(initial);
   const mutation = useMutation(csrf);
+  const refreshQuote = useMutation(csrf);
   const open =
     order.status === "open" && permissions.includes("orders:operate");
   const approval =
@@ -398,6 +413,33 @@ export function OrderPanel({
             Consultar orçamento
           </Link>
         )}
+        {order.quote_id && order.status === "open" && (
+          <div>
+            <Button
+              variant="outline"
+              disabled={refreshQuote.busy}
+              onClick={() =>
+                void refreshQuote.run<Order>(
+                  `/orders/${order.id}`,
+                  "GET",
+                  undefined,
+                  ({ quote_id, quote_status }) =>
+                    setOrder((previous) => ({
+                      ...previous,
+                      quote_id,
+                      quote_status,
+                    })),
+                  "Situação do orçamento atualizada.",
+                )
+              }
+            >
+              {refreshQuote.busy
+                ? "Atualizando…"
+                : "Atualizar situação do orçamento"}
+            </Button>
+            {refreshQuote.feedback}
+          </div>
+        )}
         <p>Abertura em {dateTime.format(new Date(order.created_at))}</p>
         {order.started_at && (
           <p>
@@ -408,6 +450,9 @@ export function OrderPanel({
           <p>Encerramento em {dateTime.format(new Date(order.closed_at))}</p>
         )}
       </section>
+      {portalLink && (
+        <PortalLink orderId={order.id} csrf={csrf} initial={portalLink} />
+      )}
       {open && order.steps.length > 1 && (
         <TransitionForm
           key={order.current_step}

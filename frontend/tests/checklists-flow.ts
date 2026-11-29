@@ -1,6 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
-async function photo(page: Page) {
+export async function photo(page: Page) {
   const encoded = await page.evaluate(() => {
     const canvas = document.createElement("canvas");
     canvas.width = 24;

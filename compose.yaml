@@ -28,6 +28,7 @@ services:
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:${FRONTEND_PORT:-3000}}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
       SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      PUBLIC_TOKEN_TTL_DAYS: ${PUBLIC_TOKEN_TTL_DAYS:-30}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-retorna}:${POSTGRES_PASSWORD:-retorna_local}@db:5432/${POSTGRES_DB:-retorna}}
       LOCAL_STORAGE_PATH: /app/data/uploads
       STORAGE_BACKEND: local

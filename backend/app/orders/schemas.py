@@ -105,6 +105,7 @@ class OrderNotes(InputModel):
     public_note: Text = ""
     instructions: Text = ""
     wait_reason: Text = ""
+    publish_wait_reason: bool = False
     due_at: AwareDatetime | None = None
 
 

@@ -124,6 +124,7 @@ class WorkOrder(EquipmentLink, ScopedRecord, Base):
     public_note: Mapped[str] = mapped_column(default="")
     instructions: Mapped[str] = mapped_column(default="")
     wait_reason: Mapped[str] = mapped_column(default="")
+    publish_wait_reason: Mapped[bool] = mapped_column(server_default=sa.false())
     due_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     closed_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))

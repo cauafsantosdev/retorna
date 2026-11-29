@@ -9,7 +9,7 @@ from app.orders.schemas import View
 
 Category = Literal["receipt", "diagnosis", "before", "after", "documents", "other"]
 MediaType = Literal["image/jpeg", "image/png", "image/webp", "application/pdf"]
-EXTENSIONS: dict[MediaType, str] = {
+EXTENSIONS: dict[str, str] = {
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",

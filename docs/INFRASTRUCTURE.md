@@ -96,6 +96,17 @@ Para simplificar a demo e evitar URLs temporárias vazando, o padrão é **downl
 
 ```caddyfile
 <HOSTNAME> {
+    log {
+        output discard
+    }
+
+    @portal path /acompanhar /acompanhar/* /api/v1/portal /api/v1/portal/*
+    header @portal {
+        >Cache-Control "private, no-store"
+        >Referrer-Policy "no-referrer"
+        >X-Robots-Tag "noindex, nofollow, noarchive"
+    }
+
     @api path /api/v1 /api/v1/*
     handle @api {
         reverse_proxy retorna-backend:8000
@@ -103,10 +114,22 @@ Para simplificar a demo e evitar URLs temporárias vazando, o padrão é **downl
     handle {
         reverse_proxy retorna-frontend:3000
     }
+
+    handle_errors {
+        header @portal {
+            Cache-Control "private, no-store"
+            Referrer-Policy "no-referrer"
+            X-Robots-Tag "noindex, nofollow, noarchive"
+        }
+        respond @portal "Acompanhamento temporariamente indisponível." {err.status_code}
+        respond "{err.status_text}" {err.status_code}
+    }
 }
 ```
 
 O Caddy já existente termina HTTPS; confirmar DNS, certificado, aliases e sintaxe com o comando de validação do container atual. Não inventar domínio nem editar Caddyfile remoto. Proteger endpoints e rotas públicas: não registrar caminhos com tokens de acompanhamento nos access logs, logs Next/Uvicorn e rastreamento; desabilitar ou redigir campos de URL/caminho em tais logs, confirmar por teste. Não registrar credenciais, cookies ou URLs assinadas. Restringir rate limit em login e decisões públicas com mecanismo simples, compatível com proxy confiável e sem Redis (um worker demonstrativo, limites básicos; não prometer defesa distribuída). Cabeçalhos de segurança, no-store nas áreas sensíveis, referrer policy e bloqueio de indexação para portal.
+
+O fragmento descarta access logs do site inteiro, inclusive cabeçalhos, redirecionamentos e requisições a mídias locais. Mantenha o Caddy sem depuração ou rastreamento de requisições neste site e confira que nenhum logger global grava `http.log.access` em outro destino. O tratamento de erros do portal devolve uma mensagem genérica para falhas de proxy. Mantenha o Next em modo de produção, sem instrumentação que registre URLs, cabeçalhos ou respostas. O Uvicorn inicia com `--no-access-log`. A API pública recebe a credencial por `Authorization` e não usa o token nos caminhos. Na conferência de implantação, gere e revogue um link descartável, force uma falha de encaminhamento em um ambiente isolado e procure o valor nos logs em memória, exibindo apenas o resultado da verificação. [Documentação do Caddy sobre access logs](https://caddyserver.com/docs/caddyfile/directives/log) · [Tratamento de erros](https://caddyserver.com/docs/caddyfile/directives/handle_errors)
 
 ## 7. CI/CD e implantação
 

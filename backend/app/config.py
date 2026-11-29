@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     app_base_url: HttpUrl = HttpUrl("http://localhost:3000")
     session_ttl_hours: int = Field(default=12, ge=1, le=168)
     session_cookie_secure: bool = False
+    public_token_ttl_days: int = Field(default=30, ge=1, le=365)
     storage_backend: Literal["local", "s3"] = "local"
     local_storage_path: Path = Path("/app/data/uploads")
     s3_endpoint_url: HttpUrl | None = None

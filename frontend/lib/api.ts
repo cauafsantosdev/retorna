@@ -30,13 +30,13 @@ export async function readResponse<T>(response: Response): Promise<T> {
 
 export async function mutate<T>(
   path: string,
-  method: "POST" | "PUT" | "DELETE",
+  method: "POST" | "PUT" | "DELETE" | "GET",
   body?: object,
   csrf?: string,
 ): Promise<T> {
   const headers = new Headers();
   if (body) headers.set("Content-Type", "application/json");
-  if (csrf) headers.set("X-CSRF-Token", csrf);
+  if (csrf && method !== "GET") headers.set("X-CSRF-Token", csrf);
   const response = await fetch(`/api/v1${path}`, {
     method,
     headers,

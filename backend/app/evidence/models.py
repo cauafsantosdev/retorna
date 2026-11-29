@@ -10,6 +10,7 @@ from app.db import Base
 class Attachment(Base):
     __tablename__ = "attachments"
     __table_args__ = (
+        sa.UniqueConstraint("public_ref", name="uq_attachments_public_ref"),
         sa.ForeignKeyConstraint(
             ["company_id", "order_id"], ["work_orders.company_id", "work_orders.id"]
         ),
@@ -38,6 +39,7 @@ class Attachment(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    public_ref: Mapped[UUID] = mapped_column(server_default=sa.text("gen_random_uuid()"))
     object_key: Mapped[UUID] = mapped_column(unique=True, default=uuid4)
     company_id: Mapped[UUID]
     order_id: Mapped[UUID]

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { exerciseChecklists } from "./checklists-flow";
+import { exercisePortal } from "./portal-flow";
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
@@ -113,6 +114,10 @@ test("sign in, reload, administer accounts and end a real session", async ({
 
     await test.step("Preencher checklist e validar a galeria da OS", () =>
       exerciseChecklists(page, staff, info.project.name));
+    if (["desktop", "mobile"].includes(info.project.name)) {
+      await test.step("Acompanhar a OS e decidir pelo portal em outro contexto", () =>
+        exercisePortal(page, staff, browser, info.project.name === "mobile"));
+    }
     await page.goto("/configuracoes/usuarios");
     await row.getByRole("button", { name: `Editar ${label}` }).click();
     await page.getByLabel("Situação").selectOption("inactive");

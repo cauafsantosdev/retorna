@@ -43,7 +43,7 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 | P03 | Concluída | `:/implementa clientes equipamentos e catalogo` | `make lint typecheck build up migrate health test e2e` em Docker. Revisão `0003_registry`, quatro verificações HTTP 200, 23 testes pytest e 20 testes Playwright. Fluxo de cadastros aprovado no desktop e em 390 px. | Integração do histórico com OS e cópias dos preços nos orçamentos na P04. |
 | P04 | Concluída | `:/implementa orcamentos e fluxos configuraveis` | `make lint typecheck test build up migrate health e2e` em Docker. 28 testes pytest, esquema sem divergência e revisão `0004_orders` aplicada. Quatro verificações HTTP 200. No Playwright, 20 aprovados e quatro combinações omitidas pela configuração do cenário completo, exercitado em 1920 e 390 px. | Primeiro acesso no banco de desenvolvimento requer `make seed` para escolher a senha. A decisão pelo portal pertence à P06. |
 | P05 | Concluída | `:/adiciona checklists e evidencias` | `make lint typecheck test build e2e` em Docker. 36 testes pytest, esquema sem divergência e 20 testes Playwright aprovados. O checklist e a galeria foram exercitados nas seis dimensões. Houve quatro omissões previstas no cenário de cadastros. `make up migrate health down up health` em pilha isolada com volumes preservados. A revisão `0005_evidence` manteve as OS da P04, a API aceitou 10 MiB e rejeitou um byte acima, e o download autenticado manteve o mesmo SHA-256 após recriação. | R2 real a verificar no deploy. O adapter S3 foi exercitado com stub. A entrega de evidências ao cliente pertence à P06. |
-| P06 | Pendente | — | — | — |
+| P06 | Concluída | `:/adiciona acompanhamento e aprovacao` | `make lint typecheck test build e2e` em Docker. 41 testes pytest e 20 testes Playwright aprovados, com quatro omissões previstas no cenário de cadastros. Portal exercitado em 1920 e 390 px. `make up migrate health` em pilha isolada, com quatro HTTP 200 e migração de dados da P05. Caddy 2.10.2 local validado com foto pública, link inválido e falha de upstream. | Conferência do Caddy real, HTTPS e R2 na implantação autorizada. |
 | P07 | Pendente | — | — | — |
 | P08 | Pendente | — | — | — |
 | P09 | Pendente | — | — | — |
@@ -92,17 +92,24 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - `backend/app/evidence/` limita bytes durante a leitura multipart, valida o conteúdo, recodifica fotos sem EXIF e mantém as chaves privadas no banco. A API autentica e autoriza uploads e downloads por empresa e OS. A chave é reservada antes da gravação do arquivo. A remoção torna o arquivo imediatamente inacessível e preserva responsável e data. Uma falha na exclusão física pode ser tratada pelo comando de limpeza documentado no README.
 - `frontend/components/orders/` oferece edição do modelo, checklist e progresso na OS e galeria com seleção de câmera, arquivos e envio com progresso. O encaminhamento local em `frontend/app/api/v1/orders/[orderId]/attachments/route.ts` transmite o formulário diretamente à API e preserva a mesma origem do navegador. Administradores e atendentes podem registrar a autorização de compartilhamento. O acesso do cliente pertence à P06.
 
+### P06 · 29 de novembro de 2026
+
+- A revisão `backend/alembic/versions/0006_portal.py` acrescenta `public_access_tokens` com vínculo por empresa e OS, expiração, revogação e unicidade do link ainda não revogado. A credencial tem 256 bits aleatórios e o banco guarda seu digest SHA-256. A rotação revoga o acesso anterior na mesma transação. A migração atribui referências públicas opacas às evidências existentes e mantém o motivo de espera privado até publicação explícita.
+- `backend/app/portal/` projeta os campos autorizados da OS, do orçamento enviado, dos eventos públicos e das evidências compartilhadas. A etapa interna usa a última etapa publicada ou uma mensagem neutra. A API revalida o token e a associação da evidência em cada acesso. O bloqueio por empresa serializa decisões pelo portal com decisões manuais, revisões, encerramentos e revogações. O resultado fica na versão decidida com data e origem.
+- `frontend/app/acompanhar/` apresenta status, orçamento, timeline e galeria sem exigir cadastro ou sessão do cliente. O painel em `frontend/components/orders/` permite gerar, copiar, rotacionar e revogar o link, com QR local e validade padrão de 30 dias. A interface mostra o resultado da decisão com atualização manual da OS ou do orçamento.
+- Os testes em `backend/tests/test_portal.py` e `frontend/tests/portal-flow.ts` verificam privacidade, aprovação e rejeição, concorrência com decisão manual, replay, expiração, escopo, mudança de etapa e revalidação da galeria. O smoke test no Caddy reproduziu a atualização a partir de `0005_evidence` com OS e foto preexistentes e validou os cabeçalhos no portal, na API, na foto e na falha de upstream. Os tokens de ensaio ficaram ausentes dos logs de Caddy, Next e FastAPI. A interface foi conferida visualmente no desktop e a 390 px.
+
 ## Checklist de aceite da demo
 
 - [x] Login/logout e perfis com autorização no servidor. Provisionamento seguro da conta demo validado em banco de teste.
 - [x] Cadastro/consulta de cliente, equipamento e serviço; histórico consistente.
 - [x] Criar/editar/reordenar modelo de fluxo, escolher na OS, manter snapshot.
-- [ ] Criar orçamento com itens e total calculado; enviar, aprovar/rejeitar versão pelo portal.
+- [x] Criar orçamento com itens e total calculado; enviar, aprovar/rejeitar versão pelo portal.
 - [x] Abrir OS, diagnóstico, prazo/motivo, histórico e etapas personalizadas.
 - [x] Técnico no celular completa checklist; finalização bloqueada se item obrigatório pendente.
-- [ ] Upload de foto/arquivo pelo navegador, visibilidade privada/pública com autorização real. A P05 validou o painel autenticado e a permissão de alterar visibilidade. O acesso do cliente será validado na P06.
-- [ ] Link/QR seguro, portal responsivo, acesso revogável, sem vazamento interno.
-- [ ] Cliente acompanha status e evidências autorizadas; decisão refletida no painel.
+- [x] Upload de foto/arquivo pelo navegador, visibilidade privada/pública com autorização real.
+- [x] Link/QR seguro, portal responsivo, acesso revogável, sem vazamento interno.
+- [x] Cliente acompanha status e evidências autorizadas; decisão refletida no painel.
 - [ ] Finalizar, programar próxima manutenção, listar vencidos/inativos, criar novo atendimento a partir de retorno.
 - [ ] Dashboard e histórico recalculam a partir de registros; oportunidades não são faturamento.
 - [ ] Simulações fiscal/mensageria identificadas, sem envio/emissão real.

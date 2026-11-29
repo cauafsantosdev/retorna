@@ -79,6 +79,7 @@ export type OrderNotes = {
   public_note: string;
   instructions: string;
   wait_reason: string;
+  publish_wait_reason: boolean;
   due_at: string | null;
 };
 export const eventLabels = {

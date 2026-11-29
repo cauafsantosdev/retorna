@@ -25,6 +25,7 @@ class Permission(StrEnum):
     ORDER_CANCEL = "orders:cancel"
     CHECKLIST_MANAGE = "checklists:manage"
     EVIDENCE_SHARE = "evidence:share"
+    PORTAL_MANAGE = "portal:manage"
 
 
 PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -51,6 +52,7 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.FLOW_WRITE,
             Permission.CHECKLIST_MANAGE,
             Permission.EVIDENCE_SHARE,
+            Permission.PORTAL_MANAGE,
         }
     ),
     Role.ATTENDANT: frozenset(
@@ -68,6 +70,7 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ORDER_OPERATE,
             Permission.ORDER_CANCEL,
             Permission.EVIDENCE_SHARE,
+            Permission.PORTAL_MANAGE,
         }
     ),
     Role.TECHNICIAN: frozenset(

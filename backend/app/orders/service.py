@@ -162,6 +162,15 @@ def editable_quote_context(db: Session, quote: Quote) -> WorkOrder | None:
     return order
 
 
+def record_decision(quote: Quote, status: str, *, actor: User | None) -> None:
+    if quote.status != "sent" or quote.sent_at is None:
+        raise conflict("A decisão exige uma versão enviada e ainda pendente.")
+    quote.status = status
+    quote.decision_at = datetime.now(UTC)
+    quote.decision_source = "portal" if actor is None else "manual"
+    quote.decision_by = actor.id if actor else None
+
+
 def can_revise(quote: Quote, order: WorkOrder | None) -> bool:
     return quote.sent_at is not None and (
         not order or (order.status == "open" and not order.started_at)

@@ -231,12 +231,7 @@ def send_quote(quote_id: UUID, db: Database, actor: QuoteWrite) -> Quote:
 @router.post("/quotes/{quote_id}/decision", response_model=QuoteView)
 def manual_decision(quote_id: UUID, db: Database, actor: QuoteWrite, data: Decision) -> Quote:
     quote = quote_for_write(db, actor, quote_id)
-    if quote.status != "sent":
-        raise service.conflict("A decisão exige uma versão enviada e ainda pendente.")
-    quote.status = data.status
-    quote.decision_at = datetime.now(UTC)
-    quote.decision_source = "manual"
-    quote.decision_by = actor.user.id
+    service.record_decision(quote, data.status, actor=actor.user)
     db.commit()
     return quote
 

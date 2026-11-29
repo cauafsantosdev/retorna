@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from typing import Annotated
 from uuid import UUID
@@ -13,6 +13,7 @@ from app.auth.permissions import Permission
 from app.config import get_settings
 from app.errors import AppError
 from app.evidence import service
+from app.evidence.models import Attachment
 from app.evidence.schemas import EXTENSIONS, AttachmentView, Gallery, Visibility
 from app.evidence.storage import ObjectMissing, ObjectReader, StorageError, get_storage
 from app.evidence.upload import read_upload, upload_parts, validated_content
@@ -93,25 +94,41 @@ def download(
 ) -> StreamingResponse:
     order = get_record(db, WorkOrder, actor.user.company_id, order_id)
     attachment = service.attachment_for(db, order, attachment_id)
-    view = AttachmentView.model_validate(attachment)
+    return attachment_content(
+        attachment,
+        filename_stem=f"evidencia-{attachment.id}",
+        missing=lambda: AppError(404, "not_found", "Arquivo da evidência indisponível."),
+        download=download,
+    )
+
+
+def attachment_content(
+    attachment: Attachment,
+    *,
+    filename_stem: str,
+    missing: Callable[[], AppError],
+    download: bool = False,
+) -> StreamingResponse:
     try:
         reader = get_storage().open(attachment.object_key)
     except ObjectMissing:
-        raise AppError(404, "not_found", "Arquivo da evidência indisponível.") from None
+        raise missing() from None
     except StorageError:
         raise AppError(
             503, "storage_unavailable", "Arquivo temporariamente indisponível."
         ) from None
-    disposition = "attachment" if download or view.media_type == "application/pdf" else "inline"
-    filename = f"evidencia-{view.id}.{EXTENSIONS[view.media_type]}"
+    disposition = (
+        "attachment" if download or attachment.media_type == "application/pdf" else "inline"
+    )
+    filename = f"{filename_stem}.{EXTENSIONS[attachment.media_type]}"
     return StreamingResponse(
         chunks(reader),
-        media_type=view.media_type,
+        media_type=attachment.media_type,
         background=BackgroundTask(reader.close),
         headers={
             "Cache-Control": "private, no-store",
             "Content-Disposition": f'{disposition}; filename="{filename}"',
-            "Content-Length": str(view.size),
+            "Content-Length": str(attachment.size),
             "Content-Security-Policy": "sandbox; default-src 'none'",
             "Cross-Origin-Resource-Policy": "same-origin",
             "Referrer-Policy": "no-referrer",

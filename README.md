@@ -58,6 +58,7 @@ O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.e
 | Aplicar ou trocar checklist em OS aberta antes do preenchimento | Sim | Sim | — |
 | Preencher checklist, enviar, consultar, baixar e remover evidências | Sim | Sim | Sim |
 | Autorizar compartilhamento de evidência ou torná-la privada | Sim | Sim | — |
+| Gerar, rotacionar e revogar o link e o QR Code do portal | Sim | Sim | — |
 
 O login em `POST /api/v1/auth/login` exige a origem configurada. A sessão usa um cookie opaco HttpOnly e SameSite=Lax, com Secure quando a origem usa HTTPS e validade de 12 horas por padrão (`SESSION_TTL_HOURS`). A API armazena o digest da sessão e o hash Argon2id da senha. `GET /api/v1/auth/session` informa o perfil, as permissões e o token CSRF. Envie esse token em `X-CSRF-Token` e a origem confiável nas mutações autenticadas, inclusive `POST /api/v1/auth/logout`. O escopo da empresa vem da conta vinculada à sessão. Uma redefinição de senha ou desativação revoga as sessões do usuário.
 
@@ -82,7 +83,7 @@ O limite de login usa uma janela de um minuto no processo da API, com até oito 
 - Em **Modelos de checklist**, selecione um serviço ativo, descreva os itens e marque os obrigatórios. Reordene por arraste, teclado ou pelos botões subir/descer. Na abertura de uma OS, ou em uma OS aberta com checklist ainda sem preenchimento, escolha um modelo do serviço. A OS mantém nome, descrições, ordem e obrigatoriedade próprios. A observação ou a primeira conclusão protege o checklist contra troca, inclusive se o item voltar a ficar pendente.
 - Em **Checklist técnico**, salve a verificação de cada item. A conclusão registra responsável e horário. A API verifica o checklist e a aprovação do orçamento ao finalizar a OS. Os itens opcionais podem ficar pendentes.
 - Em **Evidências da OS**, escolha o arquivo ou use **Tirar foto** em navegadores que oferecem câmera. Selecione a categoria, escreva uma legenda opcional e envie. JPEG, PNG e WebP estáticos são reencodados sem EXIF e reduzidos a até 2.560 px no lado maior. PDFs válidos e sem criptografia são entregues como download. Os limites padrão são 10 MiB por arquivo e 20 anexos ativos na OS. Ajuste `MAX_UPLOAD_BYTES` e `MAX_ATTACHMENTS_PER_ORDER` e recrie o backend para aplicar novos limites.
-- Toda evidência começa privada. Administrador e atendente podem autorizar o compartilhamento com o cliente para a P06. Durante a P05, a galeria e o conteúdo exigem uma sessão da empresa com acesso àquela OS. A remoção pede confirmação e preserva o registro com autor e data. Após encerrar a OS, checklist e galeria ficam disponíveis para consulta.
+- Toda evidência começa privada. Administrador e atendente podem compartilhá-la no portal daquela OS e retirar o compartilhamento. A galeria interna e suas URLs exigem sessão da empresa. A remoção pede confirmação e preserva o registro com autor e data. Após encerrar a OS, checklist e galeria ficam disponíveis para consulta.
 - A API usa `/api/v1/checklist-templates` com `GET`, `POST`, `PUT /{id}` e `PUT /{id}/status`. Sob `/api/v1/orders/{id}`, `PUT /checklist` seleciona o modelo e `PUT /checklist/{item_id}` salva a verificação. A coleção `/attachments` aceita `GET` e `POST` com `multipart/form-data` (campos `file`, `category` e `caption` opcional). Use `GET /attachments/{attachment_id}/content` para ler, `?download=true` para baixar imagens, `PUT /attachments/{attachment_id}/visibility` para a visibilidade e `DELETE /attachments/{attachment_id}` para remover.
 
 ### Armazenamento S3 compatível com R2
@@ -92,6 +93,16 @@ Configure um bucket R2 dedicado com acesso público desativado, inclusive r2.dev
 Em um ambiente de implantação autorizado, confira a configuração privada no painel do R2. Envie uma imagem fictícia, baixe-a pelo painel autenticado e confira que o mesmo link da API retorna HTTP 401 em uma janela anônima. Remova a imagem e confira o registro na galeria e a exclusão no bucket. Os testes locais exercitam o adapter S3 com stub do boto3.
 
 Para repetir a limpeza de remoções ou descartar uploads interrompidos há mais de uma hora, execute `docker compose exec backend python -m app.evidence.cleanup` no ambiente correspondente. A limpeza consulta o PostgreSQL e pode ser repetida após uma falha de armazenamento.
+
+## Portal de acompanhamento
+
+- Na OS, administrador e atendente usam **Acompanhamento do cliente** para gerar, copiar, rotacionar ou revogar o link. O QR Code é gerado no próprio navegador. Copie o link enquanto ele estiver visível. Ao retornar à OS, o painel mostra a validade do acesso. Rotacionar invalida o link e o QR anteriores imediatamente. Revogar encerra o acesso até que a equipe gere e entregue outro link.
+- Abra o link em janela anônima ou em outro navegador. O cliente vê o status público, histórico publicado, prazo estimado, instruções e evidências autorizadas. O motivo de espera só aparece se marcado para publicação. Use **Atualizar acompanhamento** para consultar mudanças. Abra uma foto ou baixe um PDF pela galeria.
+- Use **Registrar envio** no orçamento vinculado à OS para habilitar a decisão no portal. O cliente confirma a versão que deseja aprovar ou rejeitar. A decisão registra data e origem **portal** no painel. O atalho **Atualizar situação do orçamento** consulta o resultado e a OS libera a execução somente com a aprovação exigida. Uma revisão cria uma nova versão. A decisão digital pelo link é uma confirmação de atendimento e o link é uma credencial de posse.
+- Configure `APP_BASE_URL` com a origem exata usada pelo navegador e `PUBLIC_TOKEN_TTL_DAYS` entre 1 e 365. O padrão é 30 dias para novos links. Para testar no celular em rede local autorizada, use uma origem acessível ao aparelho e o proxy local correspondente. O atalho de cópia usa a área de transferência quando o navegador permite e seleciona o link para cópia manual nos demais contextos.
+- A gestão usa `GET`, `POST` e `DELETE /api/v1/orders/{id}/portal-link`. O `GET` informa apenas a validade. O `POST` devolve o novo link na emissão e aceita `{"rotate":true}` para substituir o atual. As mutações autenticadas exigem origem confiável e o token CSRF da sessão.
+- A API pública usa `GET /api/v1/portal`, `POST /api/v1/portal/decision` e `GET /api/v1/portal/attachments/{reference}/content`, com a credencial em `Authorization: Bearer`. O POST exige a origem configurada e um corpo com `number`, `version` e `status` (`approved` ou `rejected`). Repetir o mesmo resultado da mesma versão do portal conserva o instante original enquanto o link estiver válido e a versão vinculada. Uma decisão conflitante ou de versão antiga é rejeitada. A validade do orçamento usa a data civil de São Paulo. As cotas locais por processo limitam consultas, decisões e gestão de links.
+- Página, API pública e evidências usam `no-store`, `no-referrer` e `noindex`. Preserve a proteção de URLs e cabeçalhos nos logs do proxy e do aplicativo. [Configuração do Caddy](docs/INFRASTRUCTURE.md#6-caddy-fragmento-ilustrativo-revisar-antes-de-aplicar)
 
 ## Conferência manual
 
@@ -107,6 +118,7 @@ Para repetir a limpeza de remoções ou descartar uploads interrompidos há mais
 | `/orcamentos` | Crie um orçamento com itens, confira o total, registre o envio e abra uma OS usando o modelo. |
 | `/ordens` | Mude de etapa, confira o histórico e o bloqueio da execução. Registre aprovação manual no orçamento. Volte à OS, inicie e finalize. Reabra para conferir os dados e o histórico. |
 | `/ordens/{id}` no celular | Como técnico, confira o bloqueio da finalização, salve a verificação obrigatória e envie uma foto fictícia. Recarregue, abra a foto e finalize a OS. |
+| Link gerado em **Acompanhamento do cliente** | Em janela anônima no desktop e a 390 px, rejeite uma versão enviada e confirme o bloqueio na OS. Envie uma revisão, aprove no portal e inicie a execução como técnico. Publique a mudança de etapa e compartilhe uma foto. Atualize o portal e confira a foto e o histórico. Confira que a foto privada continua inacessível, rotacione o link e verifique o bloqueio do anterior. |
 | `/health` | O Next responde com `{"status":"ok"}`. |
 | `/api/v1/health/live` | A API responde com HTTP 200 enquanto o processo estiver disponível. |
 | `/api/v1/health/ready` | A API executa `SELECT 1` no PostgreSQL e responde com HTTP 200 ou 503. |

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -277,6 +277,7 @@ export function QuotePanel({
   saved: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const [refreshing, startRefresh] = useTransition();
   const mutation = useMutation(csrf);
   const router = useRouter();
   const editable =
@@ -317,9 +318,21 @@ export function QuotePanel({
         )}
         {quote.decision_at && (
           <p>
-            Decisão manual registrada em{" "}
+            {quote.decision_source === "portal"
+              ? "Decisão registrada pelo portal em "
+              : "Decisão manual registrada em "}
             {dateTime.format(new Date(quote.decision_at))}
           </p>
+        )}
+        {quote.status === "sent" && (
+          <Button
+            variant="outline"
+            className="justify-self-start"
+            disabled={refreshing}
+            onClick={() => startRefresh(() => router.refresh())}
+          >
+            {refreshing ? "Atualizando…" : "Atualizar situação do orçamento"}
+          </Button>
         )}
         <ul className="divide-y divide-border">
           {quote.items.map((item, i) => (

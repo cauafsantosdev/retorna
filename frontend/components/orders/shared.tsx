@@ -40,7 +40,7 @@ export function useMutation(csrf: string) {
   const [error, setError] = useState("");
   async function run<T>(
     path: string,
-    method: "PUT" | "POST",
+    method: "PUT" | "POST" | "DELETE" | "GET",
     data: object | undefined,
     done: (value: T) => void,
     success = "Alteração salva.",
