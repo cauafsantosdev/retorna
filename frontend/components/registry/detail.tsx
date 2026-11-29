@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { type OrderSummary, orderLabels } from "@/lib/operations";
+import { type Page } from "@/lib/registry";
+import { serverRead } from "@/lib/session.server";
 import { ArrowLeft } from "lucide-react";
 import { type ReactNode } from "react";
 import {
@@ -29,6 +32,34 @@ function Details({ fields }: { fields: [string, ReactNode][] }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+async function ServiceHistory({ filter }: { filter: string }) {
+  const result = await serverRead<Page<OrderSummary>>(`/orders?${filter}`);
+  return (
+    <section className="mt-5 grid gap-2 rounded-2xl border border-border bg-card p-5 sm:p-7">
+      <h2 className="text-xl font-semibold">Histórico de serviços</h2>
+      {result.total === 0 ? (
+        <p>Nenhuma ordem de serviço vinculada.</p>
+      ) : (
+        <>
+          <ul>
+            {result.items.slice(0, 5).map((o) => (
+              <li key={o.id}>
+                <Link className={inlineLink} href={`/ordens/${o.id}`}>
+                  OS-{o.number} · {o.service_name}
+                </Link>{" "}
+                · {orderLabels[o.status]}
+              </li>
+            ))}
+          </ul>
+          <Link className={inlineLink} href={`/ordens?${filter}`}>
+            Ver todas as ordens vinculadas
+          </Link>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -144,12 +175,9 @@ export function RecordDetail({
         </section>
       )}
       {directory !== "catalogo" && (
-        <section className="mt-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
-          <h2 className="text-xl font-semibold">Histórico de serviços</h2>
-          <p className="mt-2 text-muted-foreground">
-            Nenhuma ordem de serviço vinculada.
-          </p>
-        </section>
+        <ServiceHistory
+          filter={`${directory === "clientes" ? "customer_id" : "equipment_id"}=${record.id}`}
+        />
       )}
       {writable && (
         <div className="mt-5">

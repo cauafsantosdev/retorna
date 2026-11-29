@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.auth.models import Company, Role, User
 from app.auth.security import hash_password
 from app.db import get_engine
+from app.orders.seed import seed_orders
 from app.registry.seed import seed_registry
 
 DEMO_COMPANY_ID = UUID("e09b8b45-3e65-4126-ae1c-6a9bda24b434")
@@ -72,6 +73,7 @@ def main() -> None:
         with Session(get_engine()) as db:
             created = seed_demo(db, password)
             seed_registry(db, DEMO_COMPANY_ID)
+            seed_orders(db, DEMO_COMPANY_ID)
     except SQLAlchemyError:
         raise SystemExit(
             "Falha ao provisionar. Verifique a conexão e execute as migrações."

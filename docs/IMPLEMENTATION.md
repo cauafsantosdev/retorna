@@ -41,7 +41,7 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 | P01 | Concluída | `:/inicializa monorepo e ambiente Docker` | `make build up migrate health test lint typecheck e2e` em Docker. Revisão `0001_baseline`, quatro verificações HTTP 200, 4 testes pytest e 12 testes Playwright aprovados em seis dimensões. Lint, formatação e tipos aprovados. | E2E de domínio previsto para as etapas funcionais. |
 | P02 | Concluída | `:/implementa sessao empresa e permissoes` | `make lint test typecheck build up migrate health e2e` em Docker. 15 testes pytest e 18 Playwright em seis tamanhos de tela. Migração `0002_auth` aplicada e quatro verificações HTTP 200. | Provisionamento no banco local por `make seed` com senha escolhida no terminal. |
 | P03 | Concluída | `:/implementa clientes equipamentos e catalogo` | `make lint typecheck build up migrate health test e2e` em Docker. Revisão `0003_registry`, quatro verificações HTTP 200, 23 testes pytest e 20 testes Playwright. Fluxo de cadastros aprovado no desktop e em 390 px. | Integração do histórico com OS e cópias dos preços nos orçamentos na P04. |
-| P04 | Pendente | — | — | — |
+| P04 | Concluída | `:/implementa orcamentos e fluxos configuraveis` | `make lint typecheck test build up migrate health e2e` em Docker. 28 testes pytest, esquema sem divergência e revisão `0004_orders` aplicada. Quatro verificações HTTP 200. No Playwright, 20 aprovados e quatro combinações omitidas pela configuração do cenário completo, exercitado em 1920 e 390 px. | Primeiro acesso no banco de desenvolvimento requer `make seed` para escolher a senha. A decisão pelo portal pertence à P06. |
 | P05 | Pendente | — | — | — |
 | P06 | Pendente | — | — | — |
 | P07 | Pendente | — | — | — |
@@ -77,13 +77,21 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - `backend/app/registry/` reúne modelos, rotas, validação, paginação e seed. O frontend em `frontend/app/(workspace)/[directory]/` e `frontend/components/registry/` apresenta tabelas no desktop e cards no celular. O seed tem três clientes, quatro equipamentos e sete itens do catálogo com IDs estáveis e preserva as edições existentes.
 - O README descreve as rotas, o vínculo `company_id, customer_id, equipment_id` e os preços decimais. Os detalhes exibem o estado vazio do histórico. A etapa P04 passará a consultar as OS vinculadas e manterá as cópias dos preços ao emitir orçamentos.
 
+### P04 · 29 de novembro de 2026
+
+- A revisão `backend/alembic/versions/0004_orders.py` cria modelos de fluxo, orçamentos, itens, OS e eventos. Cada OS copia as etapas em uma lista ordenada com nome, cor e visibilidade. Uma transição que envolva etapa interna só pode gerar evento interno. O banco impede alterações e exclusões de eventos do histórico.
+- `backend/app/orders/` calcula subtotais com `Decimal` e arredondamento por item. O envio fixa a versão. A decisão manual registra origem, autor e instante. Uma revisão antes do início da execução cria outro rascunho e atualiza o vínculo da OS aberta na mesma transação, preservando itens, valor e decisão da versão anterior.
+- Início, finalização e cancelamento são ações explícitas. A API serializa mutações por empresa e verifica novamente a permissão dentro da transação. A repetição do mesmo encerramento conserva o instante e o único evento original. O encerramento oposto e as alterações operacionais posteriores retornam conflito.
+- `frontend/components/orders/` e as rotas `/configuracoes/fluxos`, `/orcamentos` e `/ordens` permitem realizar o ciclo no painel. A lista responsiva tem busca e filtros. Os detalhes dos clientes e equipamentos consultam as OS vinculadas. O seed inclui oficina com as oito etapas do relatório, assistência técnica e climatização, com exemplos de OS nos três estados.
+- `backend/tests/test_orders.py` usa schemas temporários de PostgreSQL com as migrações reais para testar escopo de empresa, papéis, transações, snapshots, revisões e concorrência. `frontend/tests/orders-flow.ts` exercita o fluxo com arraste no desktop e botão de reordenação no celular. O cenário do técnico em `frontend/tests/auth.spec.ts` verifica acesso à OS e restrição de orçamento nas seis dimensões.
+
 ## Checklist de aceite da demo
 
 - [x] Login/logout e perfis com autorização no servidor. Provisionamento seguro da conta demo validado em banco de teste.
-- [ ] Cadastro/consulta de cliente, equipamento e serviço; histórico consistente.
-- [ ] Criar/editar/reordenar modelo de fluxo, escolher na OS, manter snapshot.
+- [x] Cadastro/consulta de cliente, equipamento e serviço; histórico consistente.
+- [x] Criar/editar/reordenar modelo de fluxo, escolher na OS, manter snapshot.
 - [ ] Criar orçamento com itens e total calculado; enviar, aprovar/rejeitar versão pelo portal.
-- [ ] Abrir OS, diagnóstico, prazo/motivo, histórico e etapas personalizadas.
+- [x] Abrir OS, diagnóstico, prazo/motivo, histórico e etapas personalizadas.
 - [ ] Técnico no celular completa checklist; finalização bloqueada se item obrigatório pendente.
 - [ ] Upload de foto/arquivo pelo navegador, visibilidade privada/pública com autorização real.
 - [ ] Link/QR seguro, portal responsivo, acesso revogável, sem vazamento interno.

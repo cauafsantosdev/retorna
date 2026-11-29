@@ -16,6 +16,13 @@ class Permission(StrEnum):
     EQUIPMENT_WRITE = "equipment:write"
     CATALOG_READ = "catalog:read"
     CATALOG_WRITE = "catalog:write"
+    FLOW_READ = "workflows:read"
+    FLOW_WRITE = "workflows:write"
+    QUOTE_WRITE = "quotes:manage"
+    ORDER_CREATE = "orders:create"
+    ORDER_READ = "orders:read"
+    ORDER_OPERATE = "orders:operate"
+    ORDER_CANCEL = "orders:cancel"
 
 
 PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -32,7 +39,14 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.EQUIPMENT_READ,
             Permission.EQUIPMENT_WRITE,
             Permission.CATALOG_READ,
+            Permission.FLOW_READ,
+            Permission.QUOTE_WRITE,
+            Permission.ORDER_CREATE,
+            Permission.ORDER_READ,
+            Permission.ORDER_OPERATE,
+            Permission.ORDER_CANCEL,
             Permission.CATALOG_WRITE,
+            Permission.FLOW_WRITE,
         }
     ),
     Role.ATTENDANT: frozenset(
@@ -43,7 +57,15 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.EQUIPMENT_READ,
             Permission.EQUIPMENT_WRITE,
             Permission.CATALOG_READ,
+            Permission.FLOW_READ,
+            Permission.QUOTE_WRITE,
+            Permission.ORDER_CREATE,
+            Permission.ORDER_READ,
+            Permission.ORDER_OPERATE,
+            Permission.ORDER_CANCEL,
         }
     ),
-    Role.TECHNICIAN: frozenset({Permission.WORKSPACE_READ}),
+    Role.TECHNICIAN: frozenset(
+        {Permission.WORKSPACE_READ, Permission.ORDER_READ, Permission.ORDER_OPERATE}
+    ),
 }

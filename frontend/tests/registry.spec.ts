@@ -1,3 +1,4 @@
+import { exerciseOrders } from "./orders-flow";
 import { expect, test, type Page } from "@playwright/test";
 
 async function navigate(page: Page, label: string) {
@@ -30,14 +31,14 @@ async function filter(page: Page, query: string, status = "active") {
   await page.getByRole("button", { name: "Aplicar filtros" }).click();
 }
 
-test("customer, equipment and catalog persist through create, edit, search and archive", async ({
+test("register equipment and catalog, then process a quote and work order", async ({
   page,
 }, info) => {
   test.skip(
     info.project.name !== "desktop" && info.project.name !== "mobile",
     "Fluxo completo em desktop e 390 px.",
   );
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const password = process.env.E2E_PASSWORD;
   if (!password) throw new Error("Senha temporária indisponível.");
   const suffix = info.project.name;
@@ -130,4 +131,6 @@ test("customer, equipment and catalog persist through create, edit, search and a
   await expect(
     page.getByRole("link", { name: item, exact: true }),
   ).toBeVisible();
+  await test.step("Orçamento, fluxo e ordem de serviço", () =>
+    exerciseOrders(page, suffix));
 });

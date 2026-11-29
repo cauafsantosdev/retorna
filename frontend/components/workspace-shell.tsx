@@ -3,6 +3,9 @@
 import { usePathname } from "next/navigation";
 import {
   Building2,
+  ClipboardList,
+  ReceiptText,
+  ListOrdered,
   BookOpen,
   Wrench,
   Contact,
@@ -43,6 +46,24 @@ const links = [
     title: "Catálogo",
     icon: BookOpen,
     permission: "catalog:read",
+  },
+  {
+    href: "/orcamentos",
+    title: "Orçamentos",
+    icon: ReceiptText,
+    permission: "quotes:manage",
+  },
+  {
+    href: "/ordens",
+    title: "Ordens de serviço",
+    icon: ClipboardList,
+    permission: "orders:read",
+  },
+  {
+    href: "/configuracoes/fluxos",
+    title: "Modelos de fluxo",
+    icon: ListOrdered,
+    permission: "workflows:write",
   },
   {
     href: "/configuracoes",

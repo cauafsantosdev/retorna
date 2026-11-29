@@ -44,6 +44,9 @@ test("sign in, reload, administer accounts and end a real session", async ({
 
   await navigate(page, "Empresa");
   await expect(page.getByRole("heading", { name: "Empresa" })).toBeVisible();
+  await expect(page.getByLabel("Nome da empresa", { exact: true })).toHaveValue(
+    "Oficina Horizonte",
+  );
   await page
     .getByLabel("E-mail de contato (opcional)")
     .fill("contato@oficina-horizonte.example.com");
@@ -84,6 +87,23 @@ test("sign in, reload, administer accounts and end a real session", async ({
       staff.getByRole("heading", { name: "Acesso restrito" }),
     ).toBeVisible();
     expect((await staff.request.get("/api/v1/users")).status()).toBe(403);
+
+    await staff.goto("/orcamentos");
+    await expect(
+      staff.getByRole("heading", { name: "Acesso restrito" }),
+    ).toBeVisible();
+    await staff.goto("/ordens?status=open");
+    await expect(staff.getByRole("link", { name: "Nova OS" })).toHaveCount(0);
+    await staff.getByRole("link", { name: /OS-.*Revisão preventiva/ }).click();
+    await expect(
+      staff.getByRole("heading", { name: "Histórico da OS" }),
+    ).toBeVisible();
+    await expect(
+      staff.getByRole("button", { name: "Iniciar execução" }),
+    ).toBeEnabled();
+    expect(
+      await staff.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(staff.viewportSize()!.width);
 
     await row.getByRole("button", { name: `Editar ${label}` }).click();
     await page.getByLabel("Situação").selectOption("inactive");

@@ -1,0 +1,171 @@
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Annotated, Literal, Self
+from uuid import UUID
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+
+from app.auth.schemas import InputModel, Name
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+Color = Annotated[str, StringConstraints(pattern=r"^#[a-fA-F0-9]{6}$")]
+Quantity = Annotated[
+    Decimal, Field(gt=0, max_digits=10, decimal_places=3, le=Decimal("9999999.999"))
+]
+Money = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
+QuoteStatus = Literal["draft", "sent", "approved", "rejected"]
+OrderStatus = Literal["open", "finished", "canceled"]
+
+
+class Step(InputModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    color: Color
+    public: bool
+
+
+class WorkflowInput(InputModel):
+    name: Name
+    description: Text = ""
+    steps: Annotated[list[Step], Field(min_length=1, max_length=60)]
+
+
+class WorkflowView(WorkflowInput):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    archived_at: datetime | None
+
+
+class LineInput(InputModel):
+    catalog_id: UUID
+    quantity: Quantity
+    unit_price: Money | None = None
+    description: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+        | None
+    ) = None
+
+
+class QuoteEdit(InputModel):
+    valid_until: date | None = None
+    items: Annotated[list[LineInput], Field(min_length=1, max_length=100)]
+
+
+class QuoteCreate(QuoteEdit):
+    customer_id: UUID
+    equipment_id: UUID
+
+
+class View(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class LineView(View):
+    catalog_id: UUID
+    kind: str
+    description: str
+    quantity: Decimal
+    unit_price: Decimal
+    subtotal: Decimal
+
+
+class QuoteSummary(View):
+    id: UUID
+    number: int
+    version: int
+    status: QuoteStatus
+    customer_id: UUID
+    equipment_id: UUID
+    total: Decimal
+    valid_until: date | None
+
+
+class QuoteView(QuoteSummary):
+    previous_id: UUID | None
+    sent_at: datetime | None
+    decision_at: datetime | None
+    decision_source: str | None
+    decision_by: UUID | None
+    items: list[LineView]
+
+
+class QuoteDetail(QuoteView):
+    can_revise: bool
+    successor_id: UUID | None
+    order_id: UUID | None
+    order_status: OrderStatus | None
+
+
+class Decision(InputModel):
+    status: Literal["approved", "rejected"]
+
+
+class OrderNotes(InputModel):
+    diagnosis: Text = ""
+    internal_note: Text = ""
+    public_note: Text = ""
+    instructions: Text = ""
+    wait_reason: Text = ""
+    due_at: AwareDatetime | None = None
+
+
+class OrderCreate(OrderNotes):
+    customer_id: UUID
+    equipment_id: UUID
+    workflow_id: UUID
+    service_id: UUID
+    quote_id: UUID | None = None
+    without_quote: bool
+
+    @model_validator(mode="after")
+    def require_quote_choice(self) -> Self:
+        if self.without_quote != (self.quote_id is None):
+            raise ValueError("Selecione um orçamento ou informe serviço sem orçamento.")
+        return self
+
+
+class Transition(InputModel):
+    from_step: Annotated[int, Field(ge=0)]
+    to_step: Annotated[int, Field(ge=0)]
+    public: bool = False
+    public_note: Text = ""
+    internal_note: Text = ""
+
+
+class Cancellation(InputModel):
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class EventView(View):
+    id: int
+    action: str
+    actor_name: str
+    created_at: datetime
+    from_step: int | None
+    to_step: int | None
+    public: bool
+    public_note: str
+    internal_note: str
+
+
+class OrderSummary(View):
+    id: UUID
+    number: int
+    customer_id: UUID
+    equipment_id: UUID
+    customer_name: str
+    equipment_name: str
+    service_name: str
+    status: OrderStatus
+    created_at: datetime
+    closed_at: datetime | None
+
+
+class OrderView(OrderSummary, OrderNotes):
+    workflow_name: str
+    steps: list[Step]
+    current_step: int
+    started_at: datetime | None
+    without_quote: bool
+    quote_id: UUID | None
+    quote_status: QuoteStatus | None = None
+    events: list[EventView] = Field(default_factory=list)
