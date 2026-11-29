@@ -1,0 +1,72 @@
+# Plano de implementação e registro de progresso
+
+## Princípio
+
+Dez prompts principais em ordem. Cada etapa entrega uma fatia funcional e verificável (backend + frontend quando aplicável), não uma promessa de que o código estará pronto após exatamente dez interações. Use `AGENTS.md` e `SPECIFICATION.md` como contrato; `INFRASTRUCTURE.md` para ambiente/deploy. Se um prompt precisar de correções, resolva antes de avançar. Preserve estado funcional e registre resultados reais. Não mudar valores do relatório final.
+
+## Cronograma de implementação
+
+| Etapa | Entrega | Modelo sugerido, se disponível no seu Codex | Commit sugerido |
+|---|---|---|---|
+| P01 | Bootstrap, Docker, arquitetura, layout, health e pipeline de verificação local | Astra High (ou modelo de engenharia mais capaz, esforço alto) | `chore(projeto): inicializa monorepo e ambiente Docker` |
+| P02 | Autenticação, usuários, empresa e permissões | Sol High | `feat(auth): implementa sessao empresa e permissoes` |
+| P03 | Clientes, equipamentos, catálogo e seed básico | Sol High | `feat(cadastros): implementa clientes equipamentos e catalogo` |
+| P04 | Orçamentos, OS e modelos de etapas personalizáveis | Astra High | `feat(ordens): implementa orcamentos e fluxos configuraveis` |
+| P05 | Checklists, anexos e storage local/R2 | Astra High | `feat(ordens): adiciona checklists e evidencias` |
+| P06 | Portal público seguro e aprovação digital | Astra High | `feat(portal): adiciona acompanhamento e aprovacao` |
+| P07 | Recorrência, dashboard, notificações e fiscal simulados | Sol High | `feat(recorrencia): implementa retornos indicadores e simulacoes` |
+| P08 | Landing, seed integral, UX/responsividade | Astra High | `feat(demo): finaliza experiencia responsiva e dados demonstrativos` |
+| P09 | Auditoria funcional, visual e de segurança; correções mínimas | Astra Extra High | `fix(qualidade): corrige falhas da auditoria do prototipo` |
+| P10 | CI/CD, imagens, Compose produção, runbook e smoke | Astra High | `ci(deploy): prepara publicacao e implantacao na VPS` |
+
+Os nomes dos modelos são sugestões adotadas na conversa, não garantia de disponibilidade no menu ou de limites. Se não estiverem disponíveis, use o modelo mais adequado disponível com esforço alto para arquitetura/segurança e médio/alto para CRUDs; não gaste Extra High em tarefas triviais. Uma sessão por etapa é aceitável: os arquivos e commits preservam contexto. Não paralelizar mudanças nos mesmos modelos, migrações ou componentes de UI.
+
+## Gates
+
+- **Após P01:** `make up`, health, lint/test/typecheck/build disponíveis e funcionais; migrations base, ambiente reproduzível. Não exigir UI funcional de domínios ainda não implementados.
+- **Após P04:** login, CRUDs, fluxo personalizável, orçamento/OS e histórico persistentes; snapshots de fluxo e preços preservados. Sem integração real.
+- **Após P06:** fluxo vertical funcional, checklist, upload, portal, aprovação e transições. Autorização pública/privada testada. Estes são diferenciais obrigatórios.
+- **Após P08:** recorrência e dashboard com dados persistidos, seed realista, simulações marcadas, landing, desktop/mobile. Demonstrar ciclo completo de ponta a ponta localmente.
+- **Após P09:** bateria de testes, E2E desktop/mobile, screenshots sem clipping/overflow, revisão de segurança, demo restaurável. Bloqueios críticos devem ser corrigidos antes de expor ao público.
+- **Após P10:** imagens construídas, Compose e workflows validados, runbook sem placeholders não identificados. Deploy real somente depois de o usuário fornecer/configurar segredos e autorizar; validar smoke e disponibilidade em produção, ou registrar explicitamente não implantado.
+
+## Prioridade em caso de prazo curto
+
+Não cortar personalização de etapas, checklist, evidências, portal/decisão digital, recorrência e responsividade. Se precisar, reduzir: dashboards secundários (manter indicadores centrais), layout Kanban (lista responsiva suficiente), edição de configurações pouco usadas, catálogo sofisticado, landing longa, pesquisa/relatórios avançados e histórico visual de simulações. Nunca substituir persistência central por mocks nem rotular simulação como integração real. Não sacrificar autenticação, autorização, integridade de dinheiro e privacidade. Documentar qualquer redução e pedir decisão somente se implicar remover requisito essencial. Implementar local antes de cuidar do deploy remoto.
+
+## Registro de execução (preencher a cada etapa)
+
+| Etapa | Estado | Commit real | Comandos executados / resultados | Pendências |
+|---|---|---|---|---|
+| P01 | Pendente | — | — | — |
+| P02 | Pendente | — | — | — |
+| P03 | Pendente | — | — | — |
+| P04 | Pendente | — | — | — |
+| P05 | Pendente | — | — | — |
+| P06 | Pendente | — | — | — |
+| P07 | Pendente | — | — | — |
+| P08 | Pendente | — | — | — |
+| P09 | Pendente | — | — | — |
+| P10 | Pendente | — | — | — |
+
+## Decisões técnicas e desvios
+
+Registrar aqui somente decisões efetivamente tomadas, incompatibilidades resolvidas, alterações de contrato, riscos remanescentes e testes não executados. Não apagar pendências antigas sem resolução. Formato: etapa/data, decisão, motivo, consequências.
+
+## Checklist de aceite da demo
+
+- [ ] Login/logout e perfis com autorização no servidor; conta demo provisionada de forma segura.
+- [ ] Cadastro/consulta de cliente, equipamento e serviço; histórico consistente.
+- [ ] Criar/editar/reordenar modelo de fluxo, escolher na OS, manter snapshot.
+- [ ] Criar orçamento com itens e total calculado; enviar, aprovar/rejeitar versão pelo portal.
+- [ ] Abrir OS, diagnóstico, prazo/motivo, histórico e etapas personalizadas.
+- [ ] Técnico no celular completa checklist; finalização bloqueada se item obrigatório pendente.
+- [ ] Upload de foto/arquivo pelo navegador, visibilidade privada/pública com autorização real.
+- [ ] Link/QR seguro, portal responsivo, acesso revogável, sem vazamento interno.
+- [ ] Cliente acompanha status e evidências autorizadas; decisão refletida no painel.
+- [ ] Finalizar, programar próxima manutenção, listar vencidos/inativos, criar novo atendimento a partir de retorno.
+- [ ] Dashboard e histórico recalculam a partir de registros; oportunidades não são faturamento.
+- [ ] Simulações fiscal/mensageria identificadas, sem envio/emissão real.
+- [ ] Landing com preços corretos e Enterprise sob consulta.
+- [ ] Desktop/mobile/tablet/projetor verificados visualmente; fluxo completo E2E.
+- [ ] Build e health local/produção validados; backup, rollback e demo offline preparados; se não implantado, registrar.

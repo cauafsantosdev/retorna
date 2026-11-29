@@ -1,0 +1,14 @@
+# P07 — Recorrência, dashboard e simulações
+
+**Modelo sugerido:** Sol High, se disponível.
+
+Antes de começar, leia `AGENTS.md` e os três arquivos de `docs/`, confira o Git e a última etapa concluída. Trabalhe na base existente, não recomece nem avance para outro prompt. Se o pré-requisito falhar, corrija a base ou reporte bloqueio. Faça as instalações e verificações da aplicação exclusivamente por Docker. Implemente, execute os testes pertinentes, revise `git diff`, atualize `docs/IMPLEMENTATION.md` e o README quando necessário. Não crie mocks para o fluxo real, não mude premissas do relatório e não exponha segredos. Prepare um commit local atômico da etapa após validar, somente com seus arquivos; não faça push ou deploy. Se não puder testar/commitar, informe explicitamente. Ao final, reporte arquivos/funcionalidades, comandos com resultado real, critérios atendidos, teste manual e pendências.
+
+Execute P07 (F08, F09, F10). Complete o ciclo de negócio do Retorna.
+
+- Modele manutenções/retornos com vínculo OS/cliente/equipamento, data civil local, intervalo opcional, serviço, valor estimado e estado. Na finalização, oferecer criar retorno; permitir manual; lista/agenda próximos 7/30/90 dias, vencidos e status. Identificar inativos pelo limiar configurável (default 180 dias, sem histórico separado). Converter retorno em nova OS vinculada de modo idempotente; concluir retorno quando novo atendimento for finalizado. Histórico consistente, sem duplicar OS/receita.
+- Dashboard com consultas reais do banco: faturamento gerencial dos serviços finalizados no período, ticket médio, top serviços, OS abertas/distribuição, gráfico mensal e retornos previstos/estimados. Definir filtros e métricas conforme F09, testar com valores conhecidos, garantir que canceladas/rejeitadas e oportunidades não contem como faturamento. Não usar dados do relatório financeiro para a oficina.
+- Notificações e fiscal: persistir histórico de mensagem e canal simulados (lembrete e atualização), data/autor/associação, sem enviar; simular emissão de NF-e/NFS-e só para OS finalizada, idempotente, identificador que não pareça chave fiscal real. UI sempre mostra “Simulação”, sem integração real. Não implementar billing, automações externas, Celery/Redis, cron de envio.
+- Telas completas, filtros por período e UX mobile; estenda seed com dados relativos à data. Testar retorno criado/finalizado, métricas, valores sem estimativa e permissão para fiscal.
+
+Aceite: finalizar OS com aprovação/checklist válidos → agendar retorno → localizar na agenda/dashboard → gerar nova OS uma única vez → consultar histórico; gráficos/indicadores recalculados; lembrete/fiscal simulados e persistidos. Testes e smoke do fluxo com dados conhecidos. Commit: `feat(recorrencia): implementa retornos indicadores e simulacoes`.
