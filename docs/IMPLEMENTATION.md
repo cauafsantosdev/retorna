@@ -38,7 +38,7 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 
 | Etapa | Estado | Commit real | Comandos executados / resultados | Pendências |
 |---|---|---|---|---|
-| P01 | Pendente | — | — | — |
+| P01 | Concluída | `:/inicializa monorepo e ambiente Docker` | `make build up migrate health test lint typecheck e2e` em Docker. Revisão `0001_baseline`, quatro verificações HTTP 200, 4 testes pytest e 12 testes Playwright aprovados em seis dimensões. Lint, formatação e tipos aprovados. | E2E de domínio previsto para as etapas funcionais. |
 | P02 | Pendente | — | — | — |
 | P03 | Pendente | — | — | — |
 | P04 | Pendente | — | — | — |
@@ -52,6 +52,17 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 ## Decisões técnicas e desvios
 
 Registrar aqui somente decisões efetivamente tomadas, incompatibilidades resolvidas, alterações de contrato, riscos remanescentes e testes não executados. Não apagar pendências antigas sem resolução. Formato: etapa/data, decisão, motivo, consequências.
+
+### P01 · 28 de novembro de 2026
+
+Entregas em `backend/{app,alembic,tests}`, `frontend/{app,components,lib,tests}`, Dockerfiles, lockfiles, `compose.yaml`, `.env.example`, `Makefile`, `scripts/health.mjs` e README. A referência Git da matriz resolve o próprio commit da etapa com `git rev-parse --short ":/inicializa monorepo e ambiente Docker"`.
+
+Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo frontend retornou 200 em liveness e 503 em readiness. Após religar o banco, a readiness voltou a 200. O ciclo `make down up health e2e` manteve a revisão aplicada e passou novamente nos 12 testes de navegador. As capturas do Chromium em 1366 × 768 e 360 × 800 também foram conferidas visualmente.
+
+- A revisão `0001_baseline` estabelece a cadeia Alembic e grava apenas a versão em `alembic_version`. O próximo passo de modelagem, na P02, será empresa, usuário e sessão. Cada domínio posterior acrescentará sua própria revisão, com FKs, restrições e escopo de empresa. Preços aprovados, etapas, checklist e histórico terão snapshots ou registros próprios nas etapas correspondentes.
+- As rotas de saúde são síncronas. Liveness independe do banco e readiness executa uma leitura curta no PostgreSQL. O Next encaminha a API pelo DNS interno, mantendo o prefixo e a origem do navegador. O banco dos testes fica em uma rede exclusiva e usa armazenamento temporário.
+- O contrato de erro, as convenções de valores monetários, datas civis e timestamps estão no README. O frontend usa fonte local, campos de login desabilitados e um aviso sobre a disponibilidade da autenticação.
+- As imagens base são fixadas por digest e as dependências, por lockfile. O ESLint 9 foi mantido para respeitar as versões aceitas pelos plugins da configuração do Next. Essa série encerrou o suporte upstream. Reavaliar quando as dependências aceitarem o ESLint 10.
 
 ## Checklist de aceite da demo
 

@@ -1,0 +1,110 @@
+name: retorna
+
+x-postgres: &postgres
+  image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+services:
+  db:
+    <<: *postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-retorna}
+      POSTGRES_USER: ${POSTGRES_USER:-retorna}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-retorna_local}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [data]
+
+  backend:
+    build:
+      context: backend
+      target: runtime
+    environment:
+      APP_ENV: development
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-retorna}:${POSTGRES_PASSWORD:-retorna_local}@db:5432/${POSTGRES_DB:-retorna}}
+      LOCAL_STORAGE_PATH: /app/data/uploads
+    volumes:
+      - uploads:/app/data/uploads
+    networks: [web, data]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/health/ready', timeout=5).close()"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+
+  frontend:
+    build:
+      context: frontend
+      target: runtime
+      args:
+        INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:8000}
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
+    networks: [web]
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+
+  db-test:
+    <<: *postgres
+    profiles: [checks]
+    environment:
+      POSTGRES_DB: retorna_test
+      POSTGRES_USER: retorna_test
+      POSTGRES_PASSWORD: retorna_test_local
+    tmpfs:
+      - /var/lib/postgresql/data
+    networks: [test]
+
+  backend-check:
+    profiles: [checks]
+    build:
+      context: backend
+      target: checks
+    environment:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://retorna_test:retorna_test_local@db-test:5432/retorna_test
+      MYPY_CACHE_DIR: /tmp/mypy
+      RUFF_CACHE_DIR: /tmp/ruff
+    depends_on:
+      db-test:
+        condition: service_healthy
+    networks: [test]
+
+  frontend-check:
+    profiles: [checks]
+    build:
+      context: frontend
+      target: checks
+    network_mode: none
+
+  browser:
+    profiles: [checks]
+    build:
+      context: frontend
+      target: e2e
+    networks: [web]
+    shm_size: 512mb
+
+networks:
+  web:
+  data:
+    internal: true
+  test:
+    internal: true
+
+volumes:
+  postgres_data:
+  uploads:

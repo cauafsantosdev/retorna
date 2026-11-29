@@ -1,0 +1,14 @@
+from fastapi import FastAPI
+
+from app.errors import register_error_handlers
+from app.health import router
+
+app = FastAPI(
+    title="Retorna",
+    version="0.1.0",
+    openapi_url="/api/v1/openapi.json",
+    docs_url=None,
+    redoc_url=None,
+)
+register_error_handlers(app)
+app.include_router(router, prefix="/api/v1")
