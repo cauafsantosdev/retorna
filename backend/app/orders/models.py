@@ -76,6 +76,20 @@ class QuoteItem(Base):
 class WorkOrder(EquipmentLink, ScopedRecord, Base):
     __tablename__ = "work_orders"
     __table_args__ = (
+        sa.UniqueConstraint("company_id", "id", name="uq_work_orders_company_id"),
+        sa.ForeignKeyConstraint(
+            ["company_id", "service_id", "checklist_template_id"],
+            [
+                "checklist_templates.company_id",
+                "checklist_templates.service_id",
+                "checklist_templates.id",
+            ],
+            name="fk_work_orders_checklist_template",
+        ),
+        sa.CheckConstraint(
+            "(checklist_template_id IS NULL) = (checklist_name IS NULL)",
+            name="ck_work_orders_checklist_snapshot",
+        ),
         equipment_fk(),
         sa.ForeignKeyConstraint(
             ["company_id", "workflow_id"], ["workflows.company_id", "workflows.id"]
@@ -96,6 +110,8 @@ class WorkOrder(EquipmentLink, ScopedRecord, Base):
     workflow_name: Mapped[str]
     service_id: Mapped[UUID]
     service_name: Mapped[str]
+    checklist_template_id: Mapped[UUID | None]
+    checklist_name: Mapped[str | None]
     customer_name: Mapped[str]
     equipment_name: Mapped[str]
     quote_id: Mapped[UUID | None] = mapped_column(unique=True)
@@ -128,3 +144,47 @@ class OrderEvent(Base):
     public: Mapped[bool] = mapped_column(default=False)
     public_note: Mapped[str] = mapped_column(default="")
     internal_note: Mapped[str] = mapped_column(default="")
+
+
+class ChecklistTemplate(ScopedRecord, Base):
+    __tablename__ = "checklist_templates"
+    __table_args__ = (
+        sa.UniqueConstraint("company_id", "service_id", "id"),
+        sa.ForeignKeyConstraint(
+            ["company_id", "service_id"], ["catalog_items.company_id", "catalog_items.id"]
+        ),
+        sa.CheckConstraint("jsonb_array_length(items) BETWEEN 1 AND 60"),
+    )
+
+    service_id: Mapped[UUID]
+    name: Mapped[str] = mapped_column(sa.String(120))
+    items: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
+
+
+class OrderChecklistItem(Base):
+    __tablename__ = "order_checklist_items"
+    __table_args__ = (
+        sa.ForeignKeyConstraint(
+            ["company_id", "order_id"], ["work_orders.company_id", "work_orders.id"]
+        ),
+        sa.UniqueConstraint("order_id", "position"),
+        sa.CheckConstraint("position >= 0"),
+        sa.CheckConstraint(
+            "(completed_at IS NULL AND completed_by IS NULL AND completed_by_name IS NULL) OR "
+            "(completed_at IS NOT NULL AND completed_by IS NOT NULL "
+            "AND completed_by_name IS NOT NULL AND touched_at IS NOT NULL)"
+        ),
+        sa.CheckConstraint("observation = '' OR touched_at IS NOT NULL"),
+    )
+
+    id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    company_id: Mapped[UUID]
+    order_id: Mapped[UUID]
+    position: Mapped[int]
+    description: Mapped[str] = mapped_column(sa.String(200))
+    required: Mapped[bool]
+    observation: Mapped[str] = mapped_column(sa.Text, default="")
+    touched_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
+    completed_by: Mapped[UUID | None] = mapped_column(sa.ForeignKey("users.id"))
+    completed_by_name: Mapped[str | None]
+    completed_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))

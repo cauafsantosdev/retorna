@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { exerciseChecklists } from "./checklists-flow";
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
@@ -32,6 +33,7 @@ test("sign in, reload, administer accounts and end a real session", async ({
   const label = `Operação ${info.project.name}`;
   const email = `${info.project.name}@equipe.example.com`;
   const staffPassword = randomBytes(24).toString("base64url");
+  test.setTimeout(90_000);
 
   await page.goto("/configuracoes/usuarios");
   await expect(page).toHaveURL(/\/login$/);
@@ -75,6 +77,10 @@ test("sign in, reload, administer accounts and end a real session", async ({
   const staff = await browser.newPage({
     baseURL: new URL(page.url()).origin,
     viewport: page.viewportSize() ?? undefined,
+    isMobile:
+      info.project.name.startsWith("mobile") || info.project.name === "tablet",
+    hasTouch:
+      info.project.name.startsWith("mobile") || info.project.name === "tablet",
   });
   try {
     await staff.goto("/login");
@@ -105,6 +111,9 @@ test("sign in, reload, administer accounts and end a real session", async ({
       await staff.evaluate(() => document.documentElement.scrollWidth),
     ).toBeLessThanOrEqual(staff.viewportSize()!.width);
 
+    await test.step("Preencher checklist e validar a galeria da OS", () =>
+      exerciseChecklists(page, staff, info.project.name));
+    await page.goto("/configuracoes/usuarios");
     await row.getByRole("button", { name: `Editar ${label}` }).click();
     await page.getByLabel("Situação").selectOption("inactive");
     page.once("dialog", (dialog) => dialog.accept());

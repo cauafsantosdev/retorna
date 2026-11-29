@@ -1,6 +1,6 @@
 # Retorna
 
-Protótipo acadêmico de gestão de serviços e manutenções recorrentes. A área da empresa reúne administração de usuários, clientes, equipamentos vinculados e catálogo, orçamentos e ordens de serviço com fluxos configuráveis.
+Protótipo acadêmico de gestão de serviços e manutenções recorrentes. A área da empresa reúne administração de usuários, clientes, equipamentos vinculados e catálogo, orçamentos e ordens de serviço com fluxos configuráveis, checklists técnicos e evidências.
 
 ## Executar localmente
 
@@ -13,7 +13,7 @@ make seed
 make health
 ```
 
-No `make seed`, escolha e confirme a senha inicial, de 12 a 128 caracteres. Entre com `admin@oficina-horizonte.example.com` e a senha escolhida na primeira execução. O comando inclui clientes, equipamentos, catálogo, três modelos de fluxo e exemplos de OS aberta, finalizada e cancelada. Ao repetir o seed, as credenciais, edições e situações de arquivamento são preservadas. Para automação local, o módulo `python -m app.auth.seed --password-stdin` lê a senha por entrada padrão em um container com o esquema migrado. Abra [o Retorna local](http://localhost:3000/login).
+No `make seed`, escolha e confirme a senha inicial, de 12 a 128 caracteres. Entre com `admin@oficina-horizonte.example.com` e a senha escolhida na primeira execução. O comando inclui clientes, equipamentos, catálogo, três modelos de fluxo e exemplos de OS aberta, finalizada e cancelada. A OS aberta de diagnóstico de notebook inclui o checklist **Verificações de bancada**. Ao repetir o seed, as credenciais, edições e situações de arquivamento são preservadas. Para automação local, o módulo `python -m app.auth.seed --password-stdin` lê a senha por entrada padrão em um container com o esquema migrado. Abra [o Retorna local](http://localhost:3000/login).
 
 O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.env.example` para `.env`, ajuste `FRONTEND_PORT` e execute `make up` novamente. Se usar outro hostname, ajuste `APP_BASE_URL` para a origem exata do navegador, incluindo a porta quando aplicável. As opções `POSTGRES_*` inicializam um volume novo. Alterar esses valores depois exige alinhar o usuário, o banco e a credencial existentes. Use apenas dados fictícios.
 
@@ -37,7 +37,7 @@ O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.e
 - **Backend.** `backend/app/` reúne configuração Pydantic, engine SQLAlchemy síncrona, erros HTTP e rotas FastAPI. `backend/alembic/` versiona o esquema. Os testes de API, conectividade e revisão estão em `backend/tests/`.
 - **Frontend.** `frontend/app/` contém páginas e tema. Os componentes base seguem shadcn/ui em `frontend/components/ui/`, com Tailwind, ícones Lucide e fonte Geist servida pelo próprio Next. O Playwright fica em `frontend/tests/`.
 - **Rede.** Apenas o frontend publica porta em loopback. O navegador acessa caminhos relativos `/api/v1/…`. O Next preserva o prefixo e usa `INTERNAL_API_URL` no rewrite de build e nas leituras das páginas protegidas no servidor. Por padrão, o destino é `http://backend:8000`. A API encontra o PostgreSQL pelo nome `db` na rede de dados. O frontend não participa dessa rede.
-- **Persistência.** O PostgreSQL usa o volume `postgres_data`. O volume `uploads` está reservado em `/app/data/uploads` para P05. O PostgreSQL dos testes usa `tmpfs`, credenciais locais próprias e rede exclusiva. O serviço `backend-check` recebe a DSN de teste independentemente da configuração de desenvolvimento.
+- **Persistência.** O PostgreSQL usa o volume `postgres_data`. Os arquivos de evidências usam o volume privado `uploads`, montado em `/app/data/uploads` no backend. O PostgreSQL dos testes usa `tmpfs`, credenciais locais próprias e rede exclusiva. O serviço `backend-check` recebe a DSN de teste independentemente da configuração de desenvolvimento.
 - **Datas e dinheiro.** Os instantes serão persistidos com fuso em UTC e enviados no formato ISO 8601 com offset. Datas de manutenção usarão `DATE` e `AAAA-MM-DD`, como datas civis de São Paulo. A interface usará `pt-BR`, `America/Sao_Paulo` e BRL. No domínio financeiro, o servidor calculará valores com `Decimal`, arredondamento `ROUND_HALF_UP` para centavos e persistência `NUMERIC`. A API representará valores monetários como strings decimais com duas casas.
 - **Erros.** Respostas de erro contêm `error.code` estável, `error.message` em português e `error.fields` com erros por campo ou um objeto vazio. Por exemplo, a indisponibilidade do banco devolve HTTP 503 com `database_unavailable`. O esquema OpenAPI está em `/api/v1/openapi.json`.
 
@@ -54,6 +54,10 @@ O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.e
 | Gerenciar modelos de fluxo | Sim | — | — |
 | Elaborar, enviar e revisar orçamentos, registrar decisões manuais, abrir ou cancelar OS | Sim | Sim | — |
 | Consultar, atualizar etapas e dados técnicos, iniciar execução e finalizar OS | Sim | Sim | Sim |
+| Criar, editar, arquivar e reativar modelos de checklist | Sim | — | — |
+| Aplicar ou trocar checklist em OS aberta antes do preenchimento | Sim | Sim | — |
+| Preencher checklist, enviar, consultar, baixar e remover evidências | Sim | Sim | Sim |
+| Autorizar compartilhamento de evidência ou torná-la privada | Sim | Sim | — |
 
 O login em `POST /api/v1/auth/login` exige a origem configurada. A sessão usa um cookie opaco HttpOnly e SameSite=Lax, com Secure quando a origem usa HTTPS e validade de 12 horas por padrão (`SESSION_TTL_HOURS`). A API armazena o digest da sessão e o hash Argon2id da senha. `GET /api/v1/auth/session` informa o perfil, as permissões e o token CSRF. Envie esse token em `X-CSRF-Token` e a origem confiável nas mutações autenticadas, inclusive `POST /api/v1/auth/logout`. O escopo da empresa vem da conta vinculada à sessão. Uma redefinição de senha ou desativação revoga as sessões do usuário.
 
@@ -73,6 +77,22 @@ O limite de login usa uma janela de um minuto no processo da API, com até oito 
 - Em **Ordens de serviço**, abra uma OS vinculando orçamento ou escolhendo **Serviço sem orçamento**. A mudança de etapa aparece no histórico com autor, horário, origem, destino e observações. O início da execução e a finalização são ações explícitas e exigem aprovação quando há orçamento. Para cancelar, informe o motivo. Após o encerramento, a OS fica disponível para consulta.
 - A API expõe as coleções `/api/v1/workflows`, `/api/v1/quotes` e `/api/v1/orders`. No orçamento, as ações são `send`, `decision` e `revise`. Na OS, use `PUT /notes` e `POST` nas ações `transition`, `start`, `finish` ou `cancel`, sob o caminho do registro. A listagem de OS aceita busca por texto ou número, filtros de situação, cliente e equipamento e paginação.
 
+## Checklists e evidências
+
+- Em **Modelos de checklist**, selecione um serviço ativo, descreva os itens e marque os obrigatórios. Reordene por arraste, teclado ou pelos botões subir/descer. Na abertura de uma OS, ou em uma OS aberta com checklist ainda sem preenchimento, escolha um modelo do serviço. A OS mantém nome, descrições, ordem e obrigatoriedade próprios. A observação ou a primeira conclusão protege o checklist contra troca, inclusive se o item voltar a ficar pendente.
+- Em **Checklist técnico**, salve a verificação de cada item. A conclusão registra responsável e horário. A API verifica o checklist e a aprovação do orçamento ao finalizar a OS. Os itens opcionais podem ficar pendentes.
+- Em **Evidências da OS**, escolha o arquivo ou use **Tirar foto** em navegadores que oferecem câmera. Selecione a categoria, escreva uma legenda opcional e envie. JPEG, PNG e WebP estáticos são reencodados sem EXIF e reduzidos a até 2.560 px no lado maior. PDFs válidos e sem criptografia são entregues como download. Os limites padrão são 10 MiB por arquivo e 20 anexos ativos na OS. Ajuste `MAX_UPLOAD_BYTES` e `MAX_ATTACHMENTS_PER_ORDER` e recrie o backend para aplicar novos limites.
+- Toda evidência começa privada. Administrador e atendente podem autorizar o compartilhamento com o cliente para a P06. Durante a P05, a galeria e o conteúdo exigem uma sessão da empresa com acesso àquela OS. A remoção pede confirmação e preserva o registro com autor e data. Após encerrar a OS, checklist e galeria ficam disponíveis para consulta.
+- A API usa `/api/v1/checklist-templates` com `GET`, `POST`, `PUT /{id}` e `PUT /{id}/status`. Sob `/api/v1/orders/{id}`, `PUT /checklist` seleciona o modelo e `PUT /checklist/{item_id}` salva a verificação. A coleção `/attachments` aceita `GET` e `POST` com `multipart/form-data` (campos `file`, `category` e `caption` opcional). Use `GET /attachments/{attachment_id}/content` para ler, `?download=true` para baixar imagens, `PUT /attachments/{attachment_id}/visibility` para a visibilidade e `DELETE /attachments/{attachment_id}` para remover.
+
+### Armazenamento S3 compatível com R2
+
+Configure um bucket R2 dedicado com acesso público desativado, inclusive r2.dev e domínios públicos. Configure somente no backend `STORAGE_BACKEND=s3`, `S3_ENDPOINT_URL`, `S3_REGION=auto`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` e `S3_SECRET_ACCESS_KEY`. O endpoint em produção exige HTTPS. Use uma credencial com acesso de leitura e escrita aos objetos do bucket. O PostgreSQL associa as chaves privadas à OS e a API transmite os bytes depois de autorizar o acesso.
+
+Em um ambiente de implantação autorizado, confira a configuração privada no painel do R2. Envie uma imagem fictícia, baixe-a pelo painel autenticado e confira que o mesmo link da API retorna HTTP 401 em uma janela anônima. Remova a imagem e confira o registro na galeria e a exclusão no bucket. Os testes locais exercitam o adapter S3 com stub do boto3.
+
+Para repetir a limpeza de remoções ou descartar uploads interrompidos há mais de uma hora, execute `docker compose exec backend python -m app.evidence.cleanup` no ambiente correspondente. A limpeza consulta o PostgreSQL e pode ser repetida após uma falha de armazenamento.
+
 ## Conferência manual
 
 | Caminho no localhost | Resultado esperado |
@@ -83,10 +103,12 @@ O limite de login usa uma janela de um minuto no processo da API, com até oito 
 | `/clientes` e `/equipamentos` | Cadastre um cliente, crie um equipamento vinculado, edite o identificador e recarregue o detalhe. Arquive o equipamento e depois o cliente. Encontre ambos com o filtro **Arquivados**. |
 | `/catalogo` | Como administrador, cadastre um item com preço `1,005`, confira R$ 1,01 e filtre pelo tipo. Como atendente, consulte os itens e teste o bloqueio da edição. |
 | `/configuracoes/fluxos` | Crie um modelo com duas etapas, reordene e salve. |
+| `/configuracoes/checklists` | Crie um modelo por serviço com um item obrigatório e outro opcional. Reordene e selecione o modelo em uma OS aberta. |
 | `/orcamentos` | Crie um orçamento com itens, confira o total, registre o envio e abra uma OS usando o modelo. |
 | `/ordens` | Mude de etapa, confira o histórico e o bloqueio da execução. Registre aprovação manual no orçamento. Volte à OS, inicie e finalize. Reabra para conferir os dados e o histórico. |
+| `/ordens/{id}` no celular | Como técnico, confira o bloqueio da finalização, salve a verificação obrigatória e envie uma foto fictícia. Recarregue, abra a foto e finalize a OS. |
 | `/health` | O Next responde com `{"status":"ok"}`. |
 | `/api/v1/health/live` | A API responde com HTTP 200 enquanto o processo estiver disponível. |
 | `/api/v1/health/ready` | A API executa `SELECT 1` no PostgreSQL e responde com HTTP 200 ou 503. |
 
-Para conferir a revisão aplicada, execute `docker compose exec backend alembic current`. A P04 registra `0004_orders`. Para verificar a duração da sessão, recarregue a área de trabalho depois de entrar. Use **Sair** e abra `/dashboard` novamente para conferir o retorno ao login.
+Para conferir a revisão aplicada, execute `docker compose exec backend alembic current`. A P05 registra `0005_evidence`. Após anexar uma foto fictícia, execute `make down` e `make up` para conferir que a galeria e o download continuam funcionando com os mesmos volumes. Para verificar a duração da sessão, recarregue a área de trabalho depois de entrar. Use **Sair** e abra `/dashboard` novamente para conferir o retorno ao login.

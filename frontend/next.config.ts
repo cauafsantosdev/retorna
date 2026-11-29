@@ -23,7 +23,11 @@ const config: NextConfig = {
   },
   async rewrites() {
     const api = process.env.INTERNAL_API_URL ?? "http://backend:8000";
-    return [{ source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` }];
+    return {
+      fallback: [
+        { source: "/api/v1/:path*", destination: `${api}/api/v1/:path*` },
+      ],
+    };
   },
 };
 

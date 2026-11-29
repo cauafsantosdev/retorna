@@ -31,6 +31,11 @@ def test_limiter_uses_an_account_and_a_shared_limit() -> None:
 
 def test_production_requires_https_and_secure_cookie(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("STORAGE_BACKEND", "s3")
+    monkeypatch.setenv("S3_ENDPOINT_URL", "https://r2.example.com")
+    monkeypatch.setenv("S3_BUCKET", "retorna-teste")
+    monkeypatch.setenv("S3_ACCESS_KEY_ID", "ficticio")
+    monkeypatch.setenv("S3_SECRET_ACCESS_KEY", "ficticio")
     monkeypatch.setenv("APP_BASE_URL", "http://oficina.example.com")
     with pytest.raises(ValidationError):
         Settings()

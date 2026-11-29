@@ -6,13 +6,18 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import aliased
 
-from app.auth.dependencies import Database, Identity, authorize, private_response
+from app.auth.dependencies import Database, Identity, authorize, ensure_permission, private_response
 from app.auth.permissions import Permission
 from app.auth.service import lock_company
-from app.orders import service
-from app.orders.models import Quote, Workflow, WorkOrder
+from app.errors import AppError
+from app.orders import checklists, service
+from app.orders.models import ChecklistTemplate, OrderChecklistItem, Quote, Workflow, WorkOrder
 from app.orders.schemas import (
     Cancellation,
+    ChecklistSelection,
+    ChecklistTemplateInput,
+    ChecklistTemplateView,
+    ChecklistVerification,
     Decision,
     OrderCreate,
     OrderNotes,
@@ -44,6 +49,61 @@ OrderCreateActor = Annotated[Identity, Depends(authorize(Permission.ORDER_CREATE
 Operate = Annotated[Identity, Depends(authorize(Permission.ORDER_OPERATE, mutation=True))]
 CancelActor = Annotated[Identity, Depends(authorize(Permission.ORDER_CANCEL, mutation=True))]
 PageNumber = Annotated[int, Query(ge=1, le=100000)]
+ChecklistRead = Annotated[Identity, Depends(authorize(Permission.ORDER_CREATE))]
+ChecklistAdmin = Annotated[Identity, Depends(authorize(Permission.CHECKLIST_MANAGE, mutation=True))]
+
+
+@router.get("/checklist-templates", response_model=list[ChecklistTemplateView])
+def checklist_templates(
+    db: Database, actor: ChecklistRead, service_id: UUID | None = None, archived: bool = False
+) -> list[ChecklistTemplate]:
+    if archived:
+        ensure_permission(actor, Permission.CHECKLIST_MANAGE)
+    query = select(ChecklistTemplate).where(ChecklistTemplate.company_id == actor.user.company_id)
+    query = query.where(
+        ChecklistTemplate.archived_at.is_not(None)
+        if archived
+        else ChecklistTemplate.archived_at.is_(None)
+    )
+    if service_id is not None:
+        query = query.where(ChecklistTemplate.service_id == service_id)
+    return list(db.scalars(query.order_by(ChecklistTemplate.name, ChecklistTemplate.id)))
+
+
+@router.post("/checklist-templates", response_model=ChecklistTemplateView, status_code=201)
+def create_checklist(
+    db: Database, actor: ChecklistAdmin, data: ChecklistTemplateInput
+) -> ChecklistTemplate:
+    company = lock_company(db, actor, Permission.CHECKLIST_MANAGE)
+    template = ChecklistTemplate(company_id=company.id)
+    checklists.set_template(db, template, data)
+    db.add(template)
+    db.commit()
+    return template
+
+
+@router.put("/checklist-templates/{template_id}", response_model=ChecklistTemplateView)
+def edit_checklist(
+    template_id: UUID, db: Database, actor: ChecklistAdmin, data: ChecklistTemplateInput
+) -> ChecklistTemplate:
+    company = lock_company(db, actor, Permission.CHECKLIST_MANAGE)
+    template = get_record(db, ChecklistTemplate, company.id, template_id)
+    checklists.set_template(db, template, data)
+    db.commit()
+    return template
+
+
+@router.put("/checklist-templates/{template_id}/status", response_model=ChecklistTemplateView)
+def archive_checklist(
+    template_id: UUID, db: Database, actor: ChecklistAdmin, data: StatusInput
+) -> ChecklistTemplate:
+    company = lock_company(db, actor, Permission.CHECKLIST_MANAGE)
+    template = get_record(db, ChecklistTemplate, company.id, template_id)
+    if not data.archived:
+        checklists.validate_service(db, company.id, template.service_id)
+    template.archived_at = datetime.now(UTC) if data.archived else None
+    db.commit()
+    return template
 
 
 @router.get("/workflows", response_model=list[WorkflowView])
@@ -245,6 +305,32 @@ def create_order(db: Database, actor: OrderCreateActor, data: OrderCreate) -> Or
 def operational_order(db: Database, actor: Identity, order_id: UUID) -> WorkOrder:
     company = lock_company(db, actor, Permission.ORDER_OPERATE)
     return get_record(db, WorkOrder, company.id, order_id)
+
+
+@router.put("/orders/{order_id}/checklist")
+def choose_checklist(
+    order_id: UUID, db: Database, actor: OrderCreateActor, data: ChecklistSelection
+) -> OrderView:
+    company = lock_company(db, actor, Permission.ORDER_CREATE)
+    order = get_record(db, WorkOrder, company.id, order_id)
+    service.open_order(order)
+    checklists.select_template(db, order, data.checklist_template_id)
+    db.commit()
+    return service.detail(db, order)
+
+
+@router.put("/orders/{order_id}/checklist/{item_id}")
+def verify_checklist_item(
+    order_id: UUID, item_id: UUID, db: Database, actor: Operate, data: ChecklistVerification
+) -> OrderView:
+    order = operational_order(db, actor, order_id)
+    service.open_order(order)
+    item = db.scalar(checklists.items_for(order).where(OrderChecklistItem.id == item_id))
+    if item is None:
+        raise AppError(404, "not_found", "Item de checklist não encontrado.")
+    checklists.verify(item, actor.user, data)
+    db.commit()
+    return service.detail(db, order)
 
 
 @router.put("/orders/{order_id}/notes")

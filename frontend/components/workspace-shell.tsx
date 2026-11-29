@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import {
   Building2,
   ClipboardList,
+  ListChecks,
   ReceiptText,
   ListOrdered,
   BookOpen,
@@ -64,6 +65,12 @@ const links = [
     title: "Modelos de fluxo",
     icon: ListOrdered,
     permission: "workflows:write",
+  },
+  {
+    href: "/configuracoes/checklists",
+    title: "Modelos de checklist",
+    icon: ListChecks,
+    permission: "checklists:manage",
   },
   {
     href: "/configuracoes",

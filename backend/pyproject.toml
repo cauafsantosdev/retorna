@@ -5,17 +5,21 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic==1.20.1",
     "argon2-cffi==25.1.0",
+    "boto3==1.44.13",
     "email-validator==2.4.0",
     "fastapi==0.165.0",
+    "pillow==13.0.0",
     "psycopg[binary]==3.3.9",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.3",
+    "pypdf==7.2.0",
+    "python-multipart==0.0.34",
     "sqlalchemy==2.1.9",
     "uvicorn==0.55.0",
 ]
 
 [dependency-groups]
-dev = ["httpx2==2.16.2", "mypy==2.4.1", "pytest==9.2.0", "ruff==0.17.6"]
+dev = ["boto3-stubs==1.44.6", "mypy-boto3-s3==1.44.6", "httpx2==2.16.2", "mypy==2.4.1", "pytest==9.2.0", "ruff==0.17.6"]
 
 [tool.ruff]
 target-version = "py313"

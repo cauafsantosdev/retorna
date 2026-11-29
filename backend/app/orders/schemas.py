@@ -114,6 +114,7 @@ class OrderCreate(OrderNotes):
     workflow_id: UUID
     service_id: UUID
     quote_id: UUID | None = None
+    checklist_template_id: UUID | None = None
     without_quote: bool
 
     @model_validator(mode="after")
@@ -160,8 +161,52 @@ class OrderSummary(View):
     closed_at: datetime | None
 
 
+class ChecklistItemInput(InputModel):
+    description: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    required: bool
+
+
+class ChecklistTemplateInput(InputModel):
+    name: Name
+    service_id: UUID
+    items: Annotated[list[ChecklistItemInput], Field(min_length=1, max_length=60)]
+
+
+class ChecklistTemplateView(ChecklistTemplateInput):
+    model_config = ConfigDict(from_attributes=True)
+    id: UUID
+    archived_at: datetime | None
+
+
+class ChecklistSelection(InputModel):
+    checklist_template_id: UUID | None
+
+
+class ChecklistVerification(InputModel):
+    completed: bool
+    observation: Text = ""
+
+
+class ChecklistItemView(View):
+    id: UUID
+    position: int
+    description: str
+    required: bool
+    observation: str
+    completed_at: datetime | None
+    completed_by: UUID | None
+    completed_by_name: str | None
+
+
 class OrderView(OrderSummary, OrderNotes):
     workflow_name: str
+    service_id: UUID
+    checklist_template_id: UUID | None
+    checklist_name: str | None
+    checklist_locked: bool = False
+    checklist_items: list[ChecklistItemView] = Field(default_factory=list)
     steps: list[Step]
     current_step: int
     started_at: datetime | None

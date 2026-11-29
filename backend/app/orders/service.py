@@ -7,8 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import User
 from app.errors import AppError
+from app.orders import checklists
 from app.orders.models import OrderEvent, Quote, QuoteItem, Workflow, WorkOrder
 from app.orders.schemas import (
+    ChecklistItemView,
     EventView,
     OrderCreate,
     OrderView,
@@ -120,7 +122,7 @@ def create_order(
         if linked_order(db, quote) or successor(db, quote):
             raise conflict("O orçamento já está vinculado ou foi revisado.")
     order = WorkOrder(
-        **data.model_dump(),
+        **data.model_dump(exclude={"checklist_template_id"}),
         company_id=company_id,
         customer_name=equipment.customer.name,
         equipment_name=f"{equipment.brand} {equipment.model}",
@@ -132,6 +134,7 @@ def create_order(
         order.id = order_id
     db.add(order)
     db.flush()
+    checklists.select_template(db, order, data.checklist_template_id)
     add_event(db, order, actor, "created", destination=0)
     return order
 
@@ -246,6 +249,7 @@ def close_order(
     open_order(order)
     if target == "finished":
         require_approval(db, order)
+        checklists.require_complete(db, order)
     order.status = target
     order.closed_at = datetime.now(UTC)
     add_event(db, order, actor, target, internal_note=cancel_reason or "")
@@ -253,6 +257,9 @@ def close_order(
 
 def detail(db: Session, order: WorkOrder) -> OrderView:
     view = OrderView.model_validate(order)
+    items = list(db.scalars(checklists.items_for(order).order_by("position")))
+    view.checklist_items = [ChecklistItemView.model_validate(item) for item in items]
+    view.checklist_locked = any(item.touched_at is not None for item in items)
     if order.quote_id:
         view.quote_status = get_record(db, Quote, order.company_id, order.quote_id).status  # type: ignore[assignment]
     events = db.scalars(

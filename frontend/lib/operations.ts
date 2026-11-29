@@ -8,6 +8,20 @@ export type Flow = {
   steps: Step[];
   archived_at: string | null;
 };
+export type ChecklistTemplate = {
+  id: string;
+  name: string;
+  service_id: string;
+  archived_at: string | null;
+  items: { description: string; required: boolean }[];
+};
+export type ChecklistItem = ChecklistTemplate["items"][number] & {
+  id: string;
+  position: number;
+  observation: string;
+  completed_at: string | null;
+  completed_by_name: string | null;
+};
 export const quoteLabels = {
   draft: "Rascunho",
   sent: "Enviado",
@@ -94,6 +108,11 @@ export type Order = OrderSummary &
     steps: Step[];
     current_step: number;
     workflow_name: string;
+    service_id: string;
+    checklist_template_id: string | null;
+    checklist_name: string | null;
+    checklist_locked: boolean;
+    checklist_items: ChecklistItem[];
     started_at: string | null;
     closed_at: string | null;
     quote_id: string | null;

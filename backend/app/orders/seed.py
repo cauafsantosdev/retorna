@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.models import Company, Role, User
 from app.orders import service
-from app.orders.models import Workflow, WorkOrder
+from app.orders.models import ChecklistTemplate, Workflow, WorkOrder
 from app.orders.schemas import OrderCreate
 from app.registry.models import CatalogItem, CatalogKind, Customer, Equipment
 
@@ -57,18 +57,41 @@ def seed_orders(db: Session, company_id: UUID) -> None:
                 )
             )
     db.flush()
-    for key, identifier, item, state in (
-        ("oficina", "DEMO-AUTO-01", "revisao", "open"),
-        ("clima", "DEMO-CLIMA-01", "split", "finished"),
-        ("tecnica", "DEMO-TEC-01", "diagnostico", "canceled"),
+    checklist_id = uuid5(company_id, "checklist:diagnostico")
+    checklist = db.get(ChecklistTemplate, checklist_id)
+    diagnosis = db.get(CatalogItem, uuid5(company_id, "catalog:diagnostico"))
+    if (
+        checklist is None
+        and diagnosis
+        and diagnosis.kind == CatalogKind.SERVICE
+        and not diagnosis.archived_at
+    ):
+        checklist = ChecklistTemplate(
+            id=checklist_id,
+            company_id=company_id,
+            service_id=diagnosis.id,
+            name="Verificações de bancada",
+            items=[
+                {"description": "Conferir alimentação e carregador", "required": True},
+                {"description": "Verificar inicialização do equipamento", "required": True},
+                {"description": "Registrar recomendação complementar", "required": False},
+            ],
+        )
+        db.add(checklist)
+    db.flush()
+    for key, flow_key, identifier, item, state in (
+        ("oficina", "oficina", "DEMO-AUTO-01", "revisao", "open"),
+        ("clima", "clima", "DEMO-CLIMA-01", "split", "finished"),
+        ("tecnica", "tecnica", "DEMO-TEC-01", "diagnostico", "canceled"),
+        ("checklist", "tecnica", "DEMO-TEC-01", "diagnostico", "open"),
     ):
         order_id = uuid5(company_id, f"order:{key}")
         if db.get(WorkOrder, order_id):
             continue
-        customer = db.get(Customer, uuid5(company_id, f"customer:{key}"))
+        customer = db.get(Customer, uuid5(company_id, f"customer:{flow_key}"))
         equipment = db.get(Equipment, uuid5(company_id, f"equipment:{identifier}"))
         catalog = db.get(CatalogItem, uuid5(company_id, f"catalog:{item}"))
-        flow = db.get(Workflow, uuid5(company_id, f"workflow:{key}"))
+        flow = db.get(Workflow, uuid5(company_id, f"workflow:{flow_key}"))
         if (
             not customer
             or customer.archived_at
@@ -79,6 +102,7 @@ def seed_orders(db: Session, company_id: UUID) -> None:
             or catalog.kind != CatalogKind.SERVICE
             or not flow
             or flow.archived_at
+            or (key == "checklist" and (checklist is None or checklist.archived_at))
         ):
             continue
         order = service.create_order(
@@ -89,6 +113,7 @@ def seed_orders(db: Session, company_id: UUID) -> None:
                 equipment_id=equipment.id,
                 workflow_id=flow.id,
                 service_id=catalog.id,
+                checklist_template_id=checklist_id if key == "checklist" else None,
                 without_quote=True,
             ),
             order_id=order_id,

@@ -42,7 +42,7 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 | P02 | Concluída | `:/implementa sessao empresa e permissoes` | `make lint test typecheck build up migrate health e2e` em Docker. 15 testes pytest e 18 Playwright em seis tamanhos de tela. Migração `0002_auth` aplicada e quatro verificações HTTP 200. | Provisionamento no banco local por `make seed` com senha escolhida no terminal. |
 | P03 | Concluída | `:/implementa clientes equipamentos e catalogo` | `make lint typecheck build up migrate health test e2e` em Docker. Revisão `0003_registry`, quatro verificações HTTP 200, 23 testes pytest e 20 testes Playwright. Fluxo de cadastros aprovado no desktop e em 390 px. | Integração do histórico com OS e cópias dos preços nos orçamentos na P04. |
 | P04 | Concluída | `:/implementa orcamentos e fluxos configuraveis` | `make lint typecheck test build up migrate health e2e` em Docker. 28 testes pytest, esquema sem divergência e revisão `0004_orders` aplicada. Quatro verificações HTTP 200. No Playwright, 20 aprovados e quatro combinações omitidas pela configuração do cenário completo, exercitado em 1920 e 390 px. | Primeiro acesso no banco de desenvolvimento requer `make seed` para escolher a senha. A decisão pelo portal pertence à P06. |
-| P05 | Pendente | — | — | — |
+| P05 | Concluída | `:/adiciona checklists e evidencias` | `make lint typecheck test build e2e` em Docker. 36 testes pytest, esquema sem divergência e 20 testes Playwright aprovados. O checklist e a galeria foram exercitados nas seis dimensões. Houve quatro omissões previstas no cenário de cadastros. `make up migrate health down up health` em pilha isolada com volumes preservados. A revisão `0005_evidence` manteve as OS da P04, a API aceitou 10 MiB e rejeitou um byte acima, e o download autenticado manteve o mesmo SHA-256 após recriação. | R2 real a verificar no deploy. O adapter S3 foi exercitado com stub. A entrega de evidências ao cliente pertence à P06. |
 | P06 | Pendente | — | — | — |
 | P07 | Pendente | — | — | — |
 | P08 | Pendente | — | — | — |
@@ -85,6 +85,13 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - `frontend/components/orders/` e as rotas `/configuracoes/fluxos`, `/orcamentos` e `/ordens` permitem realizar o ciclo no painel. A lista responsiva tem busca e filtros. Os detalhes dos clientes e equipamentos consultam as OS vinculadas. O seed inclui oficina com as oito etapas do relatório, assistência técnica e climatização, com exemplos de OS nos três estados.
 - `backend/tests/test_orders.py` usa schemas temporários de PostgreSQL com as migrações reais para testar escopo de empresa, papéis, transações, snapshots, revisões e concorrência. `frontend/tests/orders-flow.ts` exercita o fluxo com arraste no desktop e botão de reordenação no celular. O cenário do técnico em `frontend/tests/auth.spec.ts` verifica acesso à OS e restrição de orçamento nas seis dimensões.
 
+### P05 · 29 de novembro de 2026
+
+- A revisão `backend/alembic/versions/0005_evidence.py` cria modelos por serviço, itens próprios da OS e anexos vinculados por FKs compostas. As OS anteriores mantêm o fluxo de finalização sem checklist associado. O seed cria uma OS separada com o checklist de bancada.
+- `backend/app/orders/checklists.py` copia nome, descrições, ordem e obrigatoriedade para a OS. Administradores e atendentes podem selecionar ou substituir o modelo enquanto o checklist estiver intacto e a OS aberta. Qualquer verificação registrada impede a troca. A finalização verifica os itens obrigatórios sob o mesmo bloqueio de gravação da OS.
+- `backend/app/evidence/` limita bytes durante a leitura multipart, valida o conteúdo, recodifica fotos sem EXIF e mantém as chaves privadas no banco. A API autentica e autoriza uploads e downloads por empresa e OS. A chave é reservada antes da gravação do arquivo. A remoção torna o arquivo imediatamente inacessível e preserva responsável e data. Uma falha na exclusão física pode ser tratada pelo comando de limpeza documentado no README.
+- `frontend/components/orders/` oferece edição do modelo, checklist e progresso na OS e galeria com seleção de câmera, arquivos e envio com progresso. O encaminhamento local em `frontend/app/api/v1/orders/[orderId]/attachments/route.ts` transmite o formulário diretamente à API e preserva a mesma origem do navegador. Administradores e atendentes podem registrar a autorização de compartilhamento. O acesso do cliente pertence à P06.
+
 ## Checklist de aceite da demo
 
 - [x] Login/logout e perfis com autorização no servidor. Provisionamento seguro da conta demo validado em banco de teste.
@@ -92,8 +99,8 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - [x] Criar/editar/reordenar modelo de fluxo, escolher na OS, manter snapshot.
 - [ ] Criar orçamento com itens e total calculado; enviar, aprovar/rejeitar versão pelo portal.
 - [x] Abrir OS, diagnóstico, prazo/motivo, histórico e etapas personalizadas.
-- [ ] Técnico no celular completa checklist; finalização bloqueada se item obrigatório pendente.
-- [ ] Upload de foto/arquivo pelo navegador, visibilidade privada/pública com autorização real.
+- [x] Técnico no celular completa checklist; finalização bloqueada se item obrigatório pendente.
+- [ ] Upload de foto/arquivo pelo navegador, visibilidade privada/pública com autorização real. A P05 validou o painel autenticado e a permissão de alterar visibilidade. O acesso do cliente será validado na P06.
 - [ ] Link/QR seguro, portal responsivo, acesso revogável, sem vazamento interno.
 - [ ] Cliente acompanha status e evidências autorizadas; decisão refletida no painel.
 - [ ] Finalizar, programar próxima manutenção, listar vencidos/inativos, criar novo atendimento a partir de retorno.

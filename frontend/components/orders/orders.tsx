@@ -11,9 +11,11 @@ import {
   orderLabels,
   quoteLabels,
   type Flow,
+  type ChecklistTemplate,
   type Order,
   type QuoteSummary,
 } from "@/lib/operations";
+import type { Gallery } from "@/lib/evidence";
 import {
   currency,
   dateTime,
@@ -30,6 +32,8 @@ import {
   title,
   useMutation,
 } from "./shared";
+import { ChecklistSelect, OrderChecklist } from "./checklist";
+import { Evidences } from "./evidence";
 
 export function OrderForm({
   csrf,
@@ -37,6 +41,7 @@ export function OrderForm({
   services,
   flows,
   quotes,
+  templates,
   selected,
 }: {
   csrf: string;
@@ -44,12 +49,15 @@ export function OrderForm({
   services: CatalogItem[];
   flows: Flow[];
   quotes: QuoteSummary[];
+  templates: ChecklistTemplate[];
   selected?: string;
 }) {
   const router = useRouter();
   const initial = quotes.find((q) => q.id === selected);
   const [equipmentId, setEquipmentId] = useState(initial?.equipment_id ?? "");
   const [quoteId, setQuoteId] = useState(initial?.id ?? "");
+  const [serviceId, setServiceId] = useState("");
+  const [templateId, setTemplateId] = useState("");
   const mutation = useMutation(csrf);
   return (
     <form
@@ -67,8 +75,9 @@ export function OrderForm({
               ?.customer.id,
             quote_id: quoteId === "none" ? null : quoteId,
             without_quote: quoteId === "none",
-            service_id: data.get("service"),
+            service_id: serviceId,
             workflow_id: data.get("workflow"),
+            checklist_template_id: templateId || null,
           },
           (o) => router.push(`/ordens/${o.id}`),
         );
@@ -112,7 +121,15 @@ export function OrderForm({
         </select>
       </Label>
       <Label label="Serviço">
-        <select required name="service" className={input}>
+        <select
+          required
+          value={serviceId}
+          onChange={(event) => {
+            setServiceId(event.target.value);
+            setTemplateId("");
+          }}
+          className={input}
+        >
           <option value="">Selecione</option>
           {services.map((s) => (
             <option key={s.id} value={s.id}>
@@ -131,6 +148,15 @@ export function OrderForm({
           ))}
         </select>
       </Label>
+      {serviceId && (
+        <ChecklistSelect
+          templates={templates.filter(
+            (template) => template.service_id === serviceId,
+          )}
+          value={templateId}
+          onChange={setTemplateId}
+        />
+      )}
       <Submit busy={mutation.busy}>Abrir ordem de serviço</Submit>
       {mutation.feedback}
     </form>
@@ -300,10 +326,14 @@ export function OrderPanel({
   initial,
   csrf,
   permissions,
+  gallery,
+  templates,
 }: {
   initial: Order;
   csrf: string;
   permissions: string[];
+  gallery: Gallery;
+  templates?: ChecklistTemplate[];
 }) {
   const [order, setOrder] = useState(initial);
   const mutation = useMutation(csrf);
@@ -311,7 +341,19 @@ export function OrderPanel({
     order.status === "open" && permissions.includes("orders:operate");
   const approval =
     order.quote_status === null || order.quote_status === "approved";
+  const checklistPending = order.checklist_items.some(
+    (item) => item.required && !item.completed_at,
+  );
   const step = order.steps[order.current_step];
+  function saveChecklist(result: Order) {
+    setOrder((current) => ({
+      ...current,
+      checklist_template_id: result.checklist_template_id,
+      checklist_name: result.checklist_name,
+      checklist_locked: result.checklist_locked,
+      checklist_items: result.checklist_items,
+    }));
+  }
   function action(path: string, body?: object) {
     void mutation.run<Order>(
       `/orders/${order.id}/${path}`,
@@ -381,6 +423,20 @@ export function OrderPanel({
         saved={setOrder}
         editable={open}
       />
+      <OrderChecklist
+        order={order}
+        csrf={csrf}
+        editable={open}
+        templates={templates}
+        saved={saveChecklist}
+      />
+      <Evidences
+        initial={gallery}
+        path={`/orders/${order.id}/attachments`}
+        csrf={csrf}
+        editable={open}
+        canShare={permissions.includes("evidence:share")}
+      />
       {open && (
         <section className={panel}>
           <h2 className={heading}>Execução e encerramento</h2>
@@ -388,6 +444,11 @@ export function OrderPanel({
             <p>
               A execução e a finalização exigem a aprovação do orçamento
               vinculado.
+            </p>
+          )}
+          {checklistPending && (
+            <p>
+              Conclua os itens obrigatórios do checklist para finalizar a OS.
             </p>
           )}
           <div className="flex flex-wrap gap-2">
@@ -401,7 +462,7 @@ export function OrderPanel({
             )}
             <Button
               variant="outline"
-              disabled={!approval || mutation.busy}
+              disabled={!approval || checklistPending || mutation.busy}
               onClick={() => {
                 if (
                   window.confirm("Finalizar esta OS e encerrar as alterações?")

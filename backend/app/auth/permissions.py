@@ -23,6 +23,8 @@ class Permission(StrEnum):
     ORDER_READ = "orders:read"
     ORDER_OPERATE = "orders:operate"
     ORDER_CANCEL = "orders:cancel"
+    CHECKLIST_MANAGE = "checklists:manage"
+    EVIDENCE_SHARE = "evidence:share"
 
 
 PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -47,6 +49,8 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ORDER_CANCEL,
             Permission.CATALOG_WRITE,
             Permission.FLOW_WRITE,
+            Permission.CHECKLIST_MANAGE,
+            Permission.EVIDENCE_SHARE,
         }
     ),
     Role.ATTENDANT: frozenset(
@@ -63,6 +67,7 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ORDER_READ,
             Permission.ORDER_OPERATE,
             Permission.ORDER_CANCEL,
+            Permission.EVIDENCE_SHARE,
         }
     ),
     Role.TECHNICIAN: frozenset(

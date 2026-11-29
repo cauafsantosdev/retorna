@@ -30,7 +30,7 @@ export async function readResponse<T>(response: Response): Promise<T> {
 
 export async function mutate<T>(
   path: string,
-  method: "POST" | "PUT",
+  method: "POST" | "PUT" | "DELETE",
   body?: object,
   csrf?: string,
 ): Promise<T> {
