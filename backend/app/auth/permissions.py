@@ -10,6 +10,12 @@ class Permission(StrEnum):
     USERS_LIST = "users:list"
     USERS_CREATE = "users:create"
     USERS_UPDATE = "users:update"
+    CUSTOMERS_READ = "customers:read"
+    CUSTOMERS_WRITE = "customers:write"
+    EQUIPMENT_READ = "equipment:read"
+    EQUIPMENT_WRITE = "equipment:write"
+    CATALOG_READ = "catalog:read"
+    CATALOG_WRITE = "catalog:write"
 
 
 PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -21,8 +27,23 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.USERS_LIST,
             Permission.USERS_CREATE,
             Permission.USERS_UPDATE,
+            Permission.CUSTOMERS_READ,
+            Permission.CUSTOMERS_WRITE,
+            Permission.EQUIPMENT_READ,
+            Permission.EQUIPMENT_WRITE,
+            Permission.CATALOG_READ,
+            Permission.CATALOG_WRITE,
         }
     ),
-    Role.ATTENDANT: frozenset({Permission.WORKSPACE_READ}),
+    Role.ATTENDANT: frozenset(
+        {
+            Permission.WORKSPACE_READ,
+            Permission.CUSTOMERS_READ,
+            Permission.CUSTOMERS_WRITE,
+            Permission.EQUIPMENT_READ,
+            Permission.EQUIPMENT_WRITE,
+            Permission.CATALOG_READ,
+        }
+    ),
     Role.TECHNICIAN: frozenset({Permission.WORKSPACE_READ}),
 }

@@ -40,7 +40,7 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 |---|---|---|---|---|
 | P01 | Concluída | `:/inicializa monorepo e ambiente Docker` | `make build up migrate health test lint typecheck e2e` em Docker. Revisão `0001_baseline`, quatro verificações HTTP 200, 4 testes pytest e 12 testes Playwright aprovados em seis dimensões. Lint, formatação e tipos aprovados. | E2E de domínio previsto para as etapas funcionais. |
 | P02 | Concluída | `:/implementa sessao empresa e permissoes` | `make lint test typecheck build up migrate health e2e` em Docker. 15 testes pytest e 18 Playwright em seis tamanhos de tela. Migração `0002_auth` aplicada e quatro verificações HTTP 200. | Provisionamento no banco local por `make seed` com senha escolhida no terminal. |
-| P03 | Pendente | — | — | — |
+| P03 | Concluída | `:/implementa clientes equipamentos e catalogo` | `make lint typecheck build up migrate health test e2e` em Docker. Revisão `0003_registry`, quatro verificações HTTP 200, 23 testes pytest e 20 testes Playwright. Fluxo de cadastros aprovado no desktop e em 390 px. | Integração do histórico com OS e cópias dos preços nos orçamentos na P04. |
 | P04 | Pendente | — | — | — |
 | P05 | Pendente | — | — | — |
 | P06 | Pendente | — | — | — |
@@ -69,6 +69,13 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - A revisão `0002_auth` acrescenta `companies`, `users` e `login_sessions` à base da P01. Cada usuário pertence a uma empresa e tem e-mail de login único. As alterações administrativas bloqueiam a linha da empresa na transação e conferem novamente a autorização antes de gravar. Isso preserva o último administrador ativo sob concorrência.
 - A API usa Argon2id para senhas e armazena apenas o digest SHA-256 do identificador da sessão. O token CSRF é derivado da sessão via HMAC e a API confere a origem configurada nas mutações. A autorização usa o perfil atual da conta. Desativação e redefinição de senha encerram as sessões do usuário. O limite de login é local por processo e combina cotas por e-mail e global.
 - A implementação está em `backend/app/auth/`, com testes em `backend/tests/test_auth*.py`. O frontend usa páginas protegidas no grupo `frontend/app/(workspace)/`, sidebar no desktop e menu no celular. Os testes de navegador usam `compose.e2e.yaml` e `scripts/e2e.sh` com PostgreSQL temporário em uma pilha sem porta publicada. O README documenta as permissões, as rotas e o provisionamento interativo.
+
+### P03 · 28 de novembro de 2026
+
+- A revisão `0003_registry` cria clientes, equipamentos e itens do catálogo. O vínculo do equipamento é fixado na criação e protegido por FK composta com a empresa. Arquivamento e reativação preservam IDs e referências. A API exige arquivar equipamentos ativos antes do cliente e reativar o cliente antes do equipamento.
+- Administradores e atendentes gerenciam clientes e equipamentos. Somente administradores alteram o catálogo, e atendentes podem consultar itens e preços. O acesso técnico aos dados necessários à execução será feito pelas OS. A API reutiliza a validação de empresa, permissão, origem e CSRF da P02.
+- `backend/app/registry/` reúne modelos, rotas, validação, paginação e seed. O frontend em `frontend/app/(workspace)/[directory]/` e `frontend/components/registry/` apresenta tabelas no desktop e cards no celular. O seed tem três clientes, quatro equipamentos e sete itens do catálogo com IDs estáveis e preserva as edições existentes.
+- O README descreve as rotas, o vínculo `company_id, customer_id, equipment_id` e os preços decimais. Os detalhes exibem o estado vazio do histórico. A etapa P04 passará a consultar as OS vinculadas e manterá as cópias dos preços ao emitir orçamentos.
 
 ## Checklist de aceite da demo
 

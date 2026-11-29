@@ -6,7 +6,7 @@ import type { Session } from "@/lib/auth";
 
 const cookieName = "retorna_session";
 
-async function serverRead<T>(path: string): Promise<T> {
+export async function serverRead<T>(path: string): Promise<T> {
   const token = (await cookies()).get(cookieName)?.value ?? "";
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) redirect("/login");
   const api = process.env.INTERNAL_API_URL ?? "http://backend:8000";

@@ -3,6 +3,9 @@
 import { usePathname } from "next/navigation";
 import {
   Building2,
+  BookOpen,
+  Wrench,
+  Contact,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -22,6 +25,24 @@ const links = [
     title: "Área de trabalho",
     icon: LayoutDashboard,
     permission: "workspace:read",
+  },
+  {
+    href: "/clientes",
+    title: "Clientes",
+    icon: Contact,
+    permission: "customers:read",
+  },
+  {
+    href: "/equipamentos",
+    title: "Equipamentos",
+    icon: Wrench,
+    permission: "equipment:read",
+  },
+  {
+    href: "/catalogo",
+    title: "Catálogo",
+    icon: BookOpen,
+    permission: "catalog:read",
   },
   {
     href: "/configuracoes",
