@@ -27,6 +27,10 @@ def error_response(
 def register_error_handlers(app: FastAPI) -> None:
     """Register public error messages without reflecting inputs or database diagnostics."""
 
+    @app.exception_handler(AppError)
+    async def application_error(_: Request, exc: AppError) -> JSONResponse:
+        return error_response(exc.status, exc.code, exc.message, exc.fields)
+
     @app.exception_handler(HTTPException)
     async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
         messages = {
@@ -47,3 +51,14 @@ def register_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(Exception)
     async def unexpected_error(_: Request, exc: Exception) -> JSONResponse:
         return error_response(500, "internal_error", "Erro interno do serviço.")
+
+
+class AppError(Exception):
+    def __init__(
+        self, status: int, code: str, message: str, fields: dict[str, str] | None = None
+    ) -> None:
+        super().__init__(code)
+        self.status = status
+        self.code = code
+        self.message = message
+        self.fields = fields

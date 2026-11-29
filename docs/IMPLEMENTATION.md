@@ -39,7 +39,7 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 | Etapa | Estado | Commit real | Comandos executados / resultados | Pendências |
 |---|---|---|---|---|
 | P01 | Concluída | `:/inicializa monorepo e ambiente Docker` | `make build up migrate health test lint typecheck e2e` em Docker. Revisão `0001_baseline`, quatro verificações HTTP 200, 4 testes pytest e 12 testes Playwright aprovados em seis dimensões. Lint, formatação e tipos aprovados. | E2E de domínio previsto para as etapas funcionais. |
-| P02 | Pendente | — | — | — |
+| P02 | Concluída | `:/implementa sessao empresa e permissoes` | `make lint test typecheck build up migrate health e2e` em Docker. 15 testes pytest e 18 Playwright em seis tamanhos de tela. Migração `0002_auth` aplicada e quatro verificações HTTP 200. | Provisionamento no banco local por `make seed` com senha escolhida no terminal. |
 | P03 | Pendente | — | — | — |
 | P04 | Pendente | — | — | — |
 | P05 | Pendente | — | — | — |
@@ -64,9 +64,15 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - O contrato de erro, as convenções de valores monetários, datas civis e timestamps estão no README. O frontend usa fonte local, campos de login desabilitados e um aviso sobre a disponibilidade da autenticação.
 - As imagens base são fixadas por digest e as dependências, por lockfile. O ESLint 9 foi mantido para respeitar as versões aceitas pelos plugins da configuração do Next. Essa série encerrou o suporte upstream. Reavaliar quando as dependências aceitarem o ESLint 10.
 
+### P02 · 28 de novembro de 2026
+
+- A revisão `0002_auth` acrescenta `companies`, `users` e `login_sessions` à base da P01. Cada usuário pertence a uma empresa e tem e-mail de login único. As alterações administrativas bloqueiam a linha da empresa na transação e conferem novamente a autorização antes de gravar. Isso preserva o último administrador ativo sob concorrência.
+- A API usa Argon2id para senhas e armazena apenas o digest SHA-256 do identificador da sessão. O token CSRF é derivado da sessão via HMAC e a API confere a origem configurada nas mutações. A autorização usa o perfil atual da conta. Desativação e redefinição de senha encerram as sessões do usuário. O limite de login é local por processo e combina cotas por e-mail e global.
+- A implementação está em `backend/app/auth/`, com testes em `backend/tests/test_auth*.py`. O frontend usa páginas protegidas no grupo `frontend/app/(workspace)/`, sidebar no desktop e menu no celular. Os testes de navegador usam `compose.e2e.yaml` e `scripts/e2e.sh` com PostgreSQL temporário em uma pilha sem porta publicada. O README documenta as permissões, as rotas e o provisionamento interativo.
+
 ## Checklist de aceite da demo
 
-- [ ] Login/logout e perfis com autorização no servidor; conta demo provisionada de forma segura.
+- [x] Login/logout e perfis com autorização no servidor. Provisionamento seguro da conta demo validado em banco de teste.
 - [ ] Cadastro/consulta de cliente, equipamento e serviço; histórico consistente.
 - [ ] Criar/editar/reordenar modelo de fluxo, escolher na OS, manter snapshot.
 - [ ] Criar orçamento com itens e total calculado; enviar, aprovar/rejeitar versão pelo portal.

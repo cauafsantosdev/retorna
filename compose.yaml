@@ -25,6 +25,9 @@ services:
       target: runtime
     environment:
       APP_ENV: development
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:${FRONTEND_PORT:-3000}}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-retorna}:${POSTGRES_PASSWORD:-retorna_local}@db:5432/${POSTGRES_DB:-retorna}}
       LOCAL_STORAGE_PATH: /app/data/uploads
     volumes:
@@ -45,6 +48,8 @@ services:
       target: runtime
       args:
         INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:8000}
+    environment:
+      INTERNAL_API_URL: ${INTERNAL_API_URL:-http://backend:8000}
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-3000}:3000"
     networks: [web]
@@ -75,6 +80,7 @@ services:
       target: checks
     environment:
       APP_ENV: test
+      APP_BASE_URL: http://testserver
       DATABASE_URL: postgresql+psycopg://retorna_test:retorna_test_local@db-test:5432/retorna_test
       MYPY_CACHE_DIR: /tmp/mypy
       RUFF_CACHE_DIR: /tmp/ruff

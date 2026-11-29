@@ -1,7 +1,7 @@
 COMPOSE := docker compose
 CHECK := $(COMPOSE) run --rm --no-deps --build -T
 
-.PHONY: up down build migrate health lint test typecheck e2e
+.PHONY: up down build migrate health lint test typecheck e2e seed
 
 up:
 	$(COMPOSE) up --build --detach --wait frontend
@@ -29,5 +29,8 @@ typecheck:
 	$(CHECK) backend-check mypy
 	$(CHECK) frontend-check pnpm typecheck
 
-e2e: up
-	$(CHECK) browser
+e2e:
+	sh scripts/e2e.sh
+
+seed: migrate
+	$(COMPOSE) run --rm backend python -m app.auth.seed

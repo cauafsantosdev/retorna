@@ -1,0 +1,26 @@
+services:
+  db:
+    environment:
+      POSTGRES_DB: retorna_e2e
+      POSTGRES_USER: retorna_e2e
+      POSTGRES_PASSWORD: retorna_e2e_local
+    volumes: !reset []
+    tmpfs:
+      - /var/lib/postgresql/data
+
+  backend:
+    environment:
+      APP_ENV: test
+      APP_BASE_URL: http://frontend:3000
+      SESSION_COOKIE_SECURE: "false"
+      SESSION_TTL_HOURS: "12"
+      DATABASE_URL: postgresql+psycopg://retorna_e2e:retorna_e2e_local@db:5432/retorna_e2e
+    volumes: !reset []
+
+  frontend:
+    build:
+      args:
+        INTERNAL_API_URL: http://backend:8000
+    environment:
+      INTERNAL_API_URL: http://backend:8000
+    ports: !reset []

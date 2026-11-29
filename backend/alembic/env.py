@@ -1,5 +1,6 @@
 from alembic import context
 
+from app.auth import models as models
 from app.config import get_settings
 from app.db import Base, get_engine
 

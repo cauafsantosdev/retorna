@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("login scaffold fits the viewport and exposes no credential submission", async ({
+test("login fits the viewport and supports keyboard navigation", async ({
   page,
 }) => {
   await page.goto("/");
@@ -8,12 +8,8 @@ test("login scaffold fits the viewport and exposes no credential submission", as
   await expect(
     page.getByRole("heading", { name: "Acesso da empresa" }),
   ).toBeVisible();
-  await expect(page.getByLabel("E-mail")).toBeDisabled();
-  await expect(page.getByLabel("Senha")).toBeDisabled();
-  await expect(
-    page.getByText("O login estará disponível", { exact: false }),
-  ).toBeVisible();
-  await expect(page.locator("form")).toHaveCount(0);
+  await expect(page.getByLabel("E-mail")).toBeEditable();
+  await expect(page.getByLabel("Senha")).toBeEditable();
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("link", { name: "Ir para o acesso da empresa" }),

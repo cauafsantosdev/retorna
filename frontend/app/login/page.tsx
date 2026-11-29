@@ -1,12 +1,11 @@
 import {
   CalendarClock,
   ClipboardList,
-  Info,
   LockKeyhole,
   Repeat2,
   Wrench,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import { LoginForm } from "@/components/login-form";
 
 const serviceCycle = [
   { label: "Atendimento", icon: ClipboardList },
@@ -71,7 +70,6 @@ export default function Login() {
           id="acesso"
           tabIndex={-1}
           aria-labelledby="access-title"
-          aria-describedby="access-status"
           className="rounded-2xl border border-border bg-card p-6 shadow-sm outline-ring sm:p-10"
         >
           <LockKeyhole
@@ -84,34 +82,7 @@ export default function Login() {
           >
             Acesso da empresa
           </h2>
-          <fieldset
-            disabled
-            aria-labelledby="access-title"
-            className="mt-7 grid gap-4"
-          >
-            <div className="grid gap-1.5">
-              <label htmlFor="email" className="text-sm font-medium">
-                E-mail
-              </label>
-              <Input type="email" id="email" autoComplete="off" />
-            </div>
-            <div className="grid gap-1.5">
-              <label htmlFor="password" className="text-sm font-medium">
-                Senha
-              </label>
-              <Input type="password" id="password" autoComplete="off" />
-            </div>
-          </fieldset>
-          <p
-            id="access-status"
-            className="mt-6 flex items-start gap-2.5 border-t border-border pt-5 text-sm leading-relaxed text-muted-foreground"
-          >
-            <Info
-              aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0 text-primary"
-            />
-            O login estará disponível na próxima etapa do protótipo.
-          </p>
+          <LoginForm />
         </section>
       </main>
     </div>
