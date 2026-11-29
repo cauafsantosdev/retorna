@@ -44,7 +44,7 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 | P04 | Concluída | `:/implementa orcamentos e fluxos configuraveis` | `make lint typecheck test build up migrate health e2e` em Docker. 28 testes pytest, esquema sem divergência e revisão `0004_orders` aplicada. Quatro verificações HTTP 200. No Playwright, 20 aprovados e quatro combinações omitidas pela configuração do cenário completo, exercitado em 1920 e 390 px. | Primeiro acesso no banco de desenvolvimento requer `make seed` para escolher a senha. A decisão pelo portal pertence à P06. |
 | P05 | Concluída | `:/adiciona checklists e evidencias` | `make lint typecheck test build e2e` em Docker. 36 testes pytest, esquema sem divergência e 20 testes Playwright aprovados. O checklist e a galeria foram exercitados nas seis dimensões. Houve quatro omissões previstas no cenário de cadastros. `make up migrate health down up health` em pilha isolada com volumes preservados. A revisão `0005_evidence` manteve as OS da P04, a API aceitou 10 MiB e rejeitou um byte acima, e o download autenticado manteve o mesmo SHA-256 após recriação. | R2 real a verificar no deploy. O adapter S3 foi exercitado com stub. A entrega de evidências ao cliente pertence à P06. |
 | P06 | Concluída | `:/adiciona acompanhamento e aprovacao` | `make lint typecheck test build e2e` em Docker. 41 testes pytest e 20 testes Playwright aprovados, com quatro omissões previstas no cenário de cadastros. Portal exercitado em 1920 e 390 px. `make up migrate health` em pilha isolada, com quatro HTTP 200 e migração de dados da P05. Caddy 2.10.2 local validado com foto pública, link inválido e falha de upstream. | Conferência do Caddy real, HTTPS e R2 na implantação autorizada. |
-| P07 | Pendente | — | — | — |
+| P07 | Concluída | `:/implementa retornos indicadores e simulacoes` | `make lint typecheck test build up migrate health e2e` em Docker. 47 testes pytest e esquema sem divergência. 20 testes Playwright aprovados e quatro omissões previstas no cenário de cadastros. O fluxo de retorno e simulações passou em 1920 e 390 px. A atualização de `0006_portal` para `0007_recurrence` preservou os registros anteriores em banco isolado. Quatro verificações HTTP 200 e seed repetido com os mesmos quatro retornos. | — |
 | P08 | Pendente | — | — | — |
 | P09 | Pendente | — | — | — |
 | P10 | Pendente | — | — | — |
@@ -99,6 +99,15 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - `frontend/app/acompanhar/` apresenta status, orçamento, timeline e galeria sem exigir cadastro ou sessão do cliente. O painel em `frontend/components/orders/` permite gerar, copiar, rotacionar e revogar o link, com QR local e validade padrão de 30 dias. A interface mostra o resultado da decisão com atualização manual da OS ou do orçamento.
 - Os testes em `backend/tests/test_portal.py` e `frontend/tests/portal-flow.ts` verificam privacidade, aprovação e rejeição, concorrência com decisão manual, replay, expiração, escopo, mudança de etapa e revalidação da galeria. O smoke test no Caddy reproduziu a atualização a partir de `0005_evidence` com OS e foto preexistentes e validou os cabeçalhos no portal, na API, na foto e na falha de upstream. Os tokens de ensaio ficaram ausentes dos logs de Caddy, Next e FastAPI. A interface foi conferida visualmente no desktop e a 390 px.
 
+### P07 · 29 de novembro de 2026
+
+- A revisão `backend/alembic/versions/0007_recurrence.py` cria retornos, registros de notificações, simulações fiscais, limiar de inatividade por empresa e valor opcional para OS sem orçamento. As OS preexistentes mantêm o valor em branco quando não têm orçamento. As FKs dos retornos incluem o cliente, o equipamento e a empresa das OS associadas.
+- `backend/app/recurrence/` permite agendar manualmente ou vincular a próxima manutenção à OS finalizada. O bloqueio de escrita da empresa e a unicidade dos vínculos preservam a mesma OS em tentativas concorrentes. A nova OS passa pelo fluxo normal de orçamento e checklist. O encerramento atualiza o retorno na mesma transação e mantém os dois atendimentos no histórico. A agenda usa `DATE` e a inatividade deriva da última finalização, com limiar inicial de 180 dias.
+- Os indicadores consultam o PostgreSQL e usam os limites civis de São Paulo. Somam o orçamento aprovado ou o valor registrado para serviço sem orçamento na finalização do atendimento. O ticket médio usa as OS finalizadas que têm valor informado. O gráfico agrega as finalizações do período por mês, e a previsão acompanha os retornos agendados para os próximos 30 dias. Agenda, períodos, tipos de valor e permissões estão documentados no README.
+- Em `frontend/app/(workspace)/` e `frontend/components/recurrence/`, a área da empresa tem agenda, ficha e conversão do retorno, aba de inativos, dashboard com Recharts e histórico das simulações. Administrador e atendente agendam retornos e simulam mensagens. A simulação de NF-e ou NFS-e é restrita ao administrador e a uma OS finalizada, com um identificador local por OS. Os registros de simulação ficam no PostgreSQL.
+- O seed inclui atendimentos passados e retornos agendados, vencidos e sem valor definido, com datas relativas ao primeiro provisionamento de cada exemplo. `backend/tests/test_recurrence.py` verifica os vínculos, o escopo e as permissões, o limite de inatividade, a concorrência e métricas para valores conhecidos. `frontend/tests/recurrence-flow.ts` continua o cenário do portal após a aprovação e cobre a operação no desktop e em 390 px.
+- A conferência local gerou o OpenAPI das novas rotas e verificou a agenda e o dashboard com dados do seed em 1920 e 360 px. O fluxo no navegador também cobre agendamento manual sem estimativa e cancelamento com confirmação.
+
 ## Checklist de aceite da demo
 
 - [x] Login/logout e perfis com autorização no servidor. Provisionamento seguro da conta demo validado em banco de teste.
@@ -110,9 +119,9 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - [x] Upload de foto/arquivo pelo navegador, visibilidade privada/pública com autorização real.
 - [x] Link/QR seguro, portal responsivo, acesso revogável, sem vazamento interno.
 - [x] Cliente acompanha status e evidências autorizadas; decisão refletida no painel.
-- [ ] Finalizar, programar próxima manutenção, listar vencidos/inativos, criar novo atendimento a partir de retorno.
-- [ ] Dashboard e histórico recalculam a partir de registros; oportunidades não são faturamento.
-- [ ] Simulações fiscal/mensageria identificadas, sem envio/emissão real.
+- [x] Finalizar, programar próxima manutenção, listar vencidos/inativos, criar novo atendimento a partir de retorno.
+- [x] Dashboard e histórico recalculam a partir de registros e exibem a estimativa das oportunidades em indicador próprio.
+- [x] Simulações fiscal e de mensagens identificadas e persistidas localmente.
 - [ ] Landing com preços corretos e Enterprise sob consulta.
 - [ ] Desktop/mobile/tablet/projetor verificados visualmente; fluxo completo E2E.
 - [ ] Build e health local/produção validados; backup, rollback e demo offline preparados; se não implantado, registrar.

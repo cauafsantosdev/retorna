@@ -109,20 +109,26 @@ class OrderNotes(InputModel):
     due_at: AwareDatetime | None = None
 
 
-class OrderCreate(OrderNotes):
-    customer_id: UUID
-    equipment_id: UUID
+class OrderSetup(OrderNotes):
     workflow_id: UUID
-    service_id: UUID
     quote_id: UUID | None = None
     checklist_template_id: UUID | None = None
     without_quote: bool
+    service_amount: Money | None = None
 
     @model_validator(mode="after")
     def require_quote_choice(self) -> Self:
         if self.without_quote != (self.quote_id is None):
             raise ValueError("Selecione um orçamento ou informe serviço sem orçamento.")
+        if not self.without_quote and self.service_amount is not None:
+            raise ValueError("O valor de uma OS com orçamento vem da versão aprovada.")
         return self
+
+
+class OrderCreate(OrderSetup):
+    customer_id: UUID
+    equipment_id: UUID
+    service_id: UUID
 
 
 class Transition(InputModel):

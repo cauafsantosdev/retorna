@@ -77,6 +77,15 @@ class WorkOrder(EquipmentLink, ScopedRecord, Base):
     __tablename__ = "work_orders"
     __table_args__ = (
         sa.UniqueConstraint("company_id", "id", name="uq_work_orders_company_id"),
+        sa.UniqueConstraint(
+            "company_id", "customer_id", "equipment_id", "id", name="uq_work_orders_context"
+        ),
+        sa.CheckConstraint(
+            "service_amount IS NULL OR (without_quote AND service_amount >= 0)",
+            name="ck_work_orders_service_amount",
+        ),
+        sa.Index("ix_work_orders_company_created", "company_id", "created_at"),
+        sa.Index("ix_work_orders_company_closed", "company_id", "closed_at"),
         sa.ForeignKeyConstraint(
             ["company_id", "service_id", "checklist_template_id"],
             [
@@ -116,6 +125,7 @@ class WorkOrder(EquipmentLink, ScopedRecord, Base):
     equipment_name: Mapped[str]
     quote_id: Mapped[UUID | None] = mapped_column(unique=True)
     without_quote: Mapped[bool]
+    service_amount: Mapped[Decimal | None] = mapped_column(sa.Numeric(12, 2))
     status: Mapped[str] = mapped_column(default="open")
     steps: Mapped[list[dict[str, object]]] = mapped_column(JSONB)
     current_step: Mapped[int] = mapped_column(default=0)

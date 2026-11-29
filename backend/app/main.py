@@ -10,6 +10,7 @@ from app.health import router
 from app.orders.router import router as orders_router
 from app.portal.router import router as portal_router
 from app.portal.security import PRIVATE_HEADERS
+from app.recurrence.router import router as recurrence_router
 from app.registry.router import router as registry_router
 
 app = FastAPI(
@@ -26,6 +27,7 @@ app.include_router(registry_router, prefix="/api/v1")
 app.include_router(orders_router, prefix="/api/v1")
 app.include_router(evidence_router, prefix="/api/v1")
 app.include_router(portal_router, prefix="/api/v1")
+app.include_router(recurrence_router, prefix="/api/v1")
 
 
 @app.middleware("http")

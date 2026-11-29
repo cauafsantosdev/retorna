@@ -13,6 +13,8 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Bell,
+  CalendarDays,
   Repeat2,
   Users,
   X,
@@ -59,6 +61,18 @@ const links = [
     title: "Ordens de serviço",
     icon: ClipboardList,
     permission: "orders:read",
+  },
+  {
+    href: "/recorrencia",
+    title: "Agenda de retornos",
+    icon: CalendarDays,
+    permission: "recurrence:manage",
+  },
+  {
+    href: "/notificacoes",
+    title: "Notificações",
+    icon: Bell,
+    permission: "notifications:manage",
   },
   {
     href: "/configuracoes/fluxos",

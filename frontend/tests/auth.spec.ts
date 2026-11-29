@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { exerciseChecklists } from "./checklists-flow";
 import { exercisePortal } from "./portal-flow";
+import { exerciseRecurrence } from "./recurrence-flow";
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
@@ -34,13 +35,19 @@ test("sign in, reload, administer accounts and end a real session", async ({
   const label = `Operação ${info.project.name}`;
   const email = `${info.project.name}@equipe.example.com`;
   const staffPassword = randomBytes(24).toString("base64url");
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
 
   await page.goto("/configuracoes/usuarios");
   await expect(page).toHaveURL(/\/login$/);
   await signIn(page, "admin@oficina-horizonte.example.com", adminPassword);
   await page.reload();
   await expect(page.getByText("Olá, Administração Horizonte")).toBeVisible();
+  await expect(
+    page.getByText("Faturamento gerencial", { exact: true }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(page.viewportSize()!.width);
   expect(
     await page.evaluate(() => document.cookie.includes("retorna_session")),
   ).toBe(false);
@@ -87,6 +94,9 @@ test("sign in, reload, administer accounts and end a real session", async ({
     await staff.goto("/login");
     await signIn(staff, email, staffPassword);
     await expect(
+      staff.getByText("Faturamento gerencial", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
       staff.getByRole("link", { name: "Usuários", exact: true }),
     ).toHaveCount(0);
     await staff.goto("/configuracoes/usuarios");
@@ -115,8 +125,11 @@ test("sign in, reload, administer accounts and end a real session", async ({
     await test.step("Preencher checklist e validar a galeria da OS", () =>
       exerciseChecklists(page, staff, info.project.name));
     if (["desktop", "mobile"].includes(info.project.name)) {
-      await test.step("Acompanhar a OS e decidir pelo portal em outro contexto", () =>
-        exercisePortal(page, staff, browser, info.project.name === "mobile"));
+      const order =
+        await test.step("Acompanhar a OS e decidir pelo portal em outro contexto", () =>
+          exercisePortal(page, staff, browser, info.project.name === "mobile"));
+      await test.step("Finalizar, converter retorno e persistir simulações", () =>
+        exerciseRecurrence(page, staff, order, info.project.name === "mobile"));
     }
     await page.goto("/configuracoes/usuarios");
     await row.getByRole("button", { name: `Editar ${label}` }).click();

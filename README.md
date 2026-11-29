@@ -1,6 +1,6 @@
 # Retorna
 
-Protótipo acadêmico de gestão de serviços e manutenções recorrentes. A área da empresa reúne administração de usuários, clientes, equipamentos vinculados e catálogo, orçamentos e ordens de serviço com fluxos configuráveis, checklists técnicos e evidências.
+Protótipo acadêmico de gestão de serviços e manutenções recorrentes. A área da empresa reúne clientes, equipamentos, orçamentos, ordens de serviço com fluxos configuráveis, checklists, evidências, agenda de retornos e indicadores operacionais. O cliente pode acompanhar a OS e decidir sobre o orçamento pelo portal.
 
 ## Executar localmente
 
@@ -13,7 +13,7 @@ make seed
 make health
 ```
 
-No `make seed`, escolha e confirme a senha inicial, de 12 a 128 caracteres. Entre com `admin@oficina-horizonte.example.com` e a senha escolhida na primeira execução. O comando inclui clientes, equipamentos, catálogo, três modelos de fluxo e exemplos de OS aberta, finalizada e cancelada. A OS aberta de diagnóstico de notebook inclui o checklist **Verificações de bancada**. Ao repetir o seed, as credenciais, edições e situações de arquivamento são preservadas. Para automação local, o módulo `python -m app.auth.seed --password-stdin` lê a senha por entrada padrão em um container com o esquema migrado. Abra [o Retorna local](http://localhost:3000/login).
+No `make seed`, escolha e confirme a senha inicial, de 12 a 128 caracteres. Entre com `admin@oficina-horizonte.example.com` e a senha escolhida na primeira execução. O comando inclui clientes, equipamentos, catálogo, três modelos de fluxo e exemplos de OS aberta, finalizada e cancelada. A OS aberta de diagnóstico de notebook inclui o checklist **Verificações de bancada**. O histórico de atendimentos e a agenda usam datas relativas ao dia em que cada exemplo é criado. Ao repetir o seed, as datas, credenciais, edições e situações de arquivamento existentes são preservadas. Para automação local, o módulo `python -m app.auth.seed --password-stdin` lê a senha por entrada padrão em um container com o esquema migrado. Abra [o Retorna local](http://localhost:3000/login).
 
 O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.env.example` para `.env`, ajuste `FRONTEND_PORT` e execute `make up` novamente. Se usar outro hostname, ajuste `APP_BASE_URL` para a origem exata do navegador, incluindo a porta quando aplicável. As opções `POSTGRES_*` inicializam um volume novo. Alterar esses valores depois exige alinhar o usuário, o banco e a credencial existentes. Use apenas dados fictícios.
 
@@ -38,7 +38,7 @@ O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.e
 - **Frontend.** `frontend/app/` contém páginas e tema. Os componentes base seguem shadcn/ui em `frontend/components/ui/`, com Tailwind, ícones Lucide e fonte Geist servida pelo próprio Next. O Playwright fica em `frontend/tests/`.
 - **Rede.** Apenas o frontend publica porta em loopback. O navegador acessa caminhos relativos `/api/v1/…`. O Next preserva o prefixo e usa `INTERNAL_API_URL` no rewrite de build e nas leituras das páginas protegidas no servidor. Por padrão, o destino é `http://backend:8000`. A API encontra o PostgreSQL pelo nome `db` na rede de dados. O frontend não participa dessa rede.
 - **Persistência.** O PostgreSQL usa o volume `postgres_data`. Os arquivos de evidências usam o volume privado `uploads`, montado em `/app/data/uploads` no backend. O PostgreSQL dos testes usa `tmpfs`, credenciais locais próprias e rede exclusiva. O serviço `backend-check` recebe a DSN de teste independentemente da configuração de desenvolvimento.
-- **Datas e dinheiro.** Os instantes serão persistidos com fuso em UTC e enviados no formato ISO 8601 com offset. Datas de manutenção usarão `DATE` e `AAAA-MM-DD`, como datas civis de São Paulo. A interface usará `pt-BR`, `America/Sao_Paulo` e BRL. No domínio financeiro, o servidor calculará valores com `Decimal`, arredondamento `ROUND_HALF_UP` para centavos e persistência `NUMERIC`. A API representará valores monetários como strings decimais com duas casas.
+- **Datas e dinheiro.** Os instantes são persistidos com fuso e enviados no formato ISO 8601 com offset. Datas de manutenção usam `DATE` e `AAAA-MM-DD` para representar datas civis de São Paulo. A interface usa `pt-BR`, `America/Sao_Paulo` e BRL. O servidor calcula valores com `Decimal`, arredondamento `ROUND_HALF_UP` para centavos e persistência `NUMERIC`. A API representa valores monetários como strings decimais com duas casas.
 - **Erros.** Respostas de erro contêm `error.code` estável, `error.message` em português e `error.fields` com erros por campo ou um objeto vazio. Por exemplo, a indisponibilidade do banco devolve HTTP 503 com `database_unavailable`. O esquema OpenAPI está em `/api/v1/openapi.json`.
 
 ## Acesso e permissões
@@ -59,6 +59,9 @@ O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.e
 | Preencher checklist, enviar, consultar, baixar e remover evidências | Sim | Sim | Sim |
 | Autorizar compartilhamento de evidência ou torná-la privada | Sim | Sim | — |
 | Gerar, rotacionar e revogar o link e o QR Code do portal | Sim | Sim | — |
+| Agendar, cancelar e converter retornos, identificar inatividade e consultar indicadores | Sim | Sim | — |
+| Registrar e consultar notificações simuladas | Sim | Sim | — |
+| Ajustar limiar de inatividade e registrar ou consultar simulação fiscal | Sim | — | — |
 
 O login em `POST /api/v1/auth/login` exige a origem configurada. A sessão usa um cookie opaco HttpOnly e SameSite=Lax, com Secure quando a origem usa HTTPS e validade de 12 horas por padrão (`SESSION_TTL_HOURS`). A API armazena o digest da sessão e o hash Argon2id da senha. `GET /api/v1/auth/session` informa o perfil, as permissões e o token CSRF. Envie esse token em `X-CSRF-Token` e a origem confiável nas mutações autenticadas, inclusive `POST /api/v1/auth/logout`. O escopo da empresa vem da conta vinculada à sessão. Uma redefinição de senha ou desativação revoga as sessões do usuário.
 
@@ -104,12 +107,40 @@ Para repetir a limpeza de remoções ou descartar uploads interrompidos há mais
 - A API pública usa `GET /api/v1/portal`, `POST /api/v1/portal/decision` e `GET /api/v1/portal/attachments/{reference}/content`, com a credencial em `Authorization: Bearer`. O POST exige a origem configurada e um corpo com `number`, `version` e `status` (`approved` ou `rejected`). Repetir o mesmo resultado da mesma versão do portal conserva o instante original enquanto o link estiver válido e a versão vinculada. Uma decisão conflitante ou de versão antiga é rejeitada. A validade do orçamento usa a data civil de São Paulo. As cotas locais por processo limitam consultas, decisões e gestão de links.
 - Página, API pública e evidências usam `no-store`, `no-referrer` e `noindex`. Preserve a proteção de URLs e cabeçalhos nos logs do proxy e do aplicativo. [Configuração do Caddy](docs/INFRASTRUCTURE.md#6-caddy-fragmento-ilustrativo-revisar-antes-de-aplicar)
 
+## Agenda, indicadores e simulações
+
+- Depois de finalizar a OS, use **Agendar próxima manutenção**. A mesma tela permite programar um retorno manual pela agenda. Informe o serviço e a data civil em São Paulo. Intervalo, valor estimado e observação são opcionais. A agenda ordena por data, oferece janelas de 7, 30 ou 90 dias a partir de hoje e permite filtrar cada situação. **Vencidos** mostra retornos ainda agendados com data anterior a hoje.
+- Em **Gerar nova OS**, escolha o modelo de fluxo, o orçamento ou a opção de serviço sem orçamento e, quando aplicável, o checklist. O vínculo usa o cliente, o equipamento e o serviço do retorno original. Repetir a conversão abre a mesma OS. A finalização conclui o retorno, e cancelar a nova OS encerra o retorno como cancelado. A ficha mantém os links para as duas OS.
+- Em **Clientes inativos**, o painel usa a data da última OS finalizada. O limiar padrão é de 180 dias corridos e pode ser editado pelo administrador. Clientes ativos no cadastro sem finalização aparecem em **Sem OS finalizada**.
+- O faturamento gerencial soma os totais de orçamentos aprovados de OS finalizadas e os valores informados na abertura de OS sem orçamento. O ticket médio usa apenas OS finalizadas com valor definido, incluindo valores explicitamente zerados. OS finalizadas sem preço são contadas e identificadas e registros cancelados ou com orçamento rejeitado ficam fora da receita. O ranking conta atendimentos finalizados por serviço, e o gráfico agrupa os valores pela data local de finalização.
+- O mês atual vai do dia 1 até hoje. As janelas de 30 e 90 dias incluem hoje. A seleção personalizada pode abranger até 366 dias, com ambas as datas incluídas. O total de OS abertas e as etapas mostram a situação atual. A distribuição por situação considera as OS criadas nas datas selecionadas. A previsão tem janela própria de 30 dias a partir de hoje, soma apenas estimativas informadas dos retornos agendados e informa quantos estão sem estimativa ou vencidos.
+- Na OS, use **Simular atualização**. No retorno agendado, use **Simular lembrete**. Ambos registram canal, texto, data, autor e vínculo no **Histórico de notificações**. O administrador pode simular NF-e ou NFS-e em uma OS finalizada. Repetir o mesmo tipo preserva o registro. A interface identifica sempre a simulação e o documento usa um identificador local iniciado por `SIMULACAO-`.
+
+### Rotas da P07
+
+Todos os caminhos da tabela têm prefixo `/api/v1`. As mutações exigem origem e token CSRF da sessão. As listas de retornos, clientes inativos e mensagens usam `page` com 25 itens por página.
+
+| Método e rota | Dados e filtros |
+|---|---|
+| `GET /dashboard` | `period=month\|30\|90\|custom`. No período personalizado, envie `start` e `end` como `AAAA-MM-DD`. |
+| `GET /recurrence` | `window=7\|30\|90\|overdue\|all` e `status=scheduled\|converted\|completed\|canceled`. |
+| `POST /recurrence` | Retorno manual com `customer_id`, `equipment_id`, `service_id` e `due_date`. Campos opcionais incluem `interval_days`, `estimated_amount` e `note`. |
+| `GET /recurrence/{id}` | Ficha e histórico do retorno. |
+| `POST /recurrence/{id}/convert` | Escolha `workflow_id`, `without_quote` e, conforme a OS, `quote_id`, `checklist_template_id` ou `service_amount`. |
+| `POST /recurrence/{id}/cancel` | Cancela um retorno agendado. |
+| `GET /recurrence/inactivity` e `GET /recurrence/settings` | Listagem por `status=inactive\|no_history` e consulta do limiar atual. |
+| `PUT /recurrence/settings` | Atualiza `inactivity_days` entre 1 e 3650. |
+| `GET /orders/{id}/recurrence` e `POST /orders/{id}/recurrence` | Consulta dos vínculos e agendamento a partir de uma OS finalizada, com os mesmos campos do retorno manual, exceto cliente e equipamento. |
+| `GET /notifications` | Histórico com filtros `kind=update\|reminder`, `channel=whatsapp\|email`, `order_id` ou `reminder_id`. |
+| `POST /orders/{id}/notifications` e `POST /recurrence/{id}/notifications` | Mensagem simulada por ação explícita com `channel=whatsapp\|email`. |
+| `GET /orders/{id}/fiscal` e `POST /orders/{id}/fiscal` | Consulta e gravação da simulação da OS. A criação usa `kind=nfe\|nfse`. |
+
 ## Conferência manual
 
 | Caminho no localhost | Resultado esperado |
 |---|---|
 | `/` | Abre o login em `/login`. A tecla Tab revela o atalho para a área de acesso. |
-| `/dashboard` | Exige sessão e mostra o nome da empresa e o perfil. Recarregue após entrar e confirme que a sessão continua ativa. |
+| `/dashboard` | Ao entrar como administrador, alterne entre mês atual e últimos 90 dias. Confira a mudança nos valores e os retornos agendados. Recarregue para confirmar que a sessão continua ativa. |
 | `/configuracoes` e `/configuracoes/usuarios` | Como administrador, edite os dados da empresa, cadastre um usuário fictício e altere seu perfil ou situação. No celular, abra o menu para navegar. |
 | `/clientes` e `/equipamentos` | Cadastre um cliente, crie um equipamento vinculado, edite o identificador e recarregue o detalhe. Arquive o equipamento e depois o cliente. Encontre ambos com o filtro **Arquivados**. |
 | `/catalogo` | Como administrador, cadastre um item com preço `1,005`, confira R$ 1,01 e filtre pelo tipo. Como atendente, consulte os itens e teste o bloqueio da edição. |
@@ -119,8 +150,10 @@ Para repetir a limpeza de remoções ou descartar uploads interrompidos há mais
 | `/ordens` | Mude de etapa, confira o histórico e o bloqueio da execução. Registre aprovação manual no orçamento. Volte à OS, inicie e finalize. Reabra para conferir os dados e o histórico. |
 | `/ordens/{id}` no celular | Como técnico, confira o bloqueio da finalização, salve a verificação obrigatória e envie uma foto fictícia. Recarregue, abra a foto e finalize a OS. |
 | Link gerado em **Acompanhamento do cliente** | Em janela anônima no desktop e a 390 px, rejeite uma versão enviada e confirme o bloqueio na OS. Envie uma revisão, aprove no portal e inicie a execução como técnico. Publique a mudança de etapa e compartilhe uma foto. Atualize o portal e confira a foto e o histórico. Confira que a foto privada continua inacessível, rotacione o link e verifique o bloqueio do anterior. |
+| `/recorrencia` e `/ordens/{id}` | Finalize a OS com aprovação e checklist válidos. Agende um retorno para daqui a dois dias, com valor estimado. Localize na agenda de 7 dias e confirme a previsão no painel. Converta em nova OS, repita o acesso e confirme o mesmo número. Finalize a nova OS e abra a ficha do retorno para conferir o estado **Concluído** e os dois vínculos. |
+| `/recorrencia/inativos` e `/notificacoes` | Consulte as abas de inatividade. Simule um lembrete em outro retorno agendado e uma atualização em uma OS, depois confira os dois registros no histórico. Em uma OS finalizada, simule NFS-e como administrador e recarregue para verificar o identificador persistido. |
 | `/health` | O Next responde com `{"status":"ok"}`. |
 | `/api/v1/health/live` | A API responde com HTTP 200 enquanto o processo estiver disponível. |
 | `/api/v1/health/ready` | A API executa `SELECT 1` no PostgreSQL e responde com HTTP 200 ou 503. |
 
-Para conferir a revisão aplicada, execute `docker compose exec backend alembic current`. A P05 registra `0005_evidence`. Após anexar uma foto fictícia, execute `make down` e `make up` para conferir que a galeria e o download continuam funcionando com os mesmos volumes. Para verificar a duração da sessão, recarregue a área de trabalho depois de entrar. Use **Sair** e abra `/dashboard` novamente para conferir o retorno ao login.
+Para conferir a revisão aplicada, execute `docker compose exec backend alembic current` e verifique `0007_recurrence`. Após anexar uma foto fictícia, execute `make down` e `make up` para conferir que a galeria e o download continuam funcionando com os mesmos volumes. Para verificar a duração da sessão, recarregue a área de trabalho depois de entrar. Use **Sair** e abra `/dashboard` novamente para conferir o retorno ao login.

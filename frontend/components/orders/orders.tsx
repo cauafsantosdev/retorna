@@ -4,7 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { linkClass } from "@/components/registry/list";
+import {
+  inlineLink,
+  linkClass,
+  primaryLinkClass,
+} from "@/components/registry/list";
+import {
+  FiscalSimulation,
+  NotificationSimulation,
+} from "@/components/recurrence/simulations";
 import {
   equipmentLabel,
   eventLabels,
@@ -17,6 +25,13 @@ import {
 } from "@/lib/operations";
 import type { Gallery } from "@/lib/evidence";
 import type { LinkStatus } from "@/lib/portal";
+import {
+  civilDate,
+  reminderStatuses,
+  type FiscalRecord,
+  type OrderReminders,
+  type Reminder,
+} from "@/lib/recurrence";
 import {
   currency,
   dateTime,
@@ -45,6 +60,7 @@ export function OrderForm({
   quotes,
   templates,
   selected,
+  reminder,
 }: {
   csrf: string;
   equipment: Equipment[];
@@ -53,12 +69,15 @@ export function OrderForm({
   quotes: QuoteSummary[];
   templates: ChecklistTemplate[];
   selected?: string;
+  reminder?: Reminder;
 }) {
   const router = useRouter();
-  const initial = quotes.find((q) => q.id === selected);
-  const [equipmentId, setEquipmentId] = useState(initial?.equipment_id ?? "");
+  const initial = reminder ? undefined : quotes.find((q) => q.id === selected);
+  const [equipmentId, setEquipmentId] = useState(
+    reminder?.equipment_id ?? initial?.equipment_id ?? "",
+  );
   const [quoteId, setQuoteId] = useState(initial?.id ?? "");
-  const [serviceId, setServiceId] = useState("");
+  const [serviceId, setServiceId] = useState(reminder?.service_id ?? "");
   const [templateId, setTemplateId] = useState("");
   const mutation = useMutation(csrf);
   return (
@@ -69,15 +88,21 @@ export function OrderForm({
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         void mutation.run<Order>(
-          "/orders",
+          reminder ? `/recurrence/${reminder.id}/convert` : "/orders",
           "POST",
           {
-            equipment_id: equipmentId,
-            customer_id: equipment.find((item) => item.id === equipmentId)
-              ?.customer.id,
+            ...(!reminder && {
+              equipment_id: equipmentId,
+              customer_id: equipment.find((item) => item.id === equipmentId)
+                ?.customer.id,
+              service_id: serviceId,
+            }),
             quote_id: quoteId === "none" ? null : quoteId,
             without_quote: quoteId === "none",
-            service_id: serviceId,
+            service_amount:
+              String(data.get("service_amount") ?? "")
+                .trim()
+                .replace(",", ".") || null,
             workflow_id: data.get("workflow"),
             checklist_template_id: templateId || null,
           },
@@ -85,24 +110,36 @@ export function OrderForm({
         );
       }}
     >
-      <Label label="Cliente e equipamento">
-        <select
-          required
-          className={input}
-          value={equipmentId}
-          onChange={(e) => {
-            setEquipmentId(e.target.value);
-            setQuoteId("");
-          }}
-        >
-          <option value="">Selecione</option>
-          {equipment.map((e) => (
-            <option key={e.id} value={e.id}>
-              {equipmentLabel(e)}
-            </option>
-          ))}
-        </select>
-      </Label>
+      {reminder ? (
+        <div className="grid gap-1 break-words">
+          <p>
+            {reminder.customer_name} · {reminder.equipment_name}
+          </p>
+          <p className="font-medium">{reminder.service_name}</p>
+          <p className="text-sm text-muted-foreground">
+            Manutenção prevista em {civilDate(reminder.due_date)}
+          </p>
+        </div>
+      ) : (
+        <Label label="Cliente e equipamento">
+          <select
+            required
+            className={input}
+            value={equipmentId}
+            onChange={(e) => {
+              setEquipmentId(e.target.value);
+              setQuoteId("");
+            }}
+          >
+            <option value="">Selecione</option>
+            {equipment.map((e) => (
+              <option key={e.id} value={e.id}>
+                {equipmentLabel(e)}
+              </option>
+            ))}
+          </select>
+        </Label>
+      )}
       <Label label="Orçamento">
         <select
           required
@@ -122,24 +159,37 @@ export function OrderForm({
             ))}
         </select>
       </Label>
-      <Label label="Serviço">
-        <select
-          required
-          value={serviceId}
-          onChange={(event) => {
-            setServiceId(event.target.value);
-            setTemplateId("");
-          }}
-          className={input}
-        >
-          <option value="">Selecione</option>
-          {services.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-      </Label>
+      {quoteId === "none" && (
+        <Label label="Valor do serviço em R$ (opcional)">
+          <input
+            name="service_amount"
+            className={input}
+            inputMode="decimal"
+            pattern="[0-9]{1,10}([,.][0-9]{1,2})?"
+            title="Informe um valor com até duas casas decimais."
+          />
+        </Label>
+      )}
+      {!reminder && (
+        <Label label="Serviço">
+          <select
+            required
+            value={serviceId}
+            onChange={(event) => {
+              setServiceId(event.target.value);
+              setTemplateId("");
+            }}
+            className={input}
+          >
+            <option value="">Selecione</option>
+            {services.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </Label>
+      )}
       <Label label="Modelo de fluxo">
         <select required name="workflow" className={input}>
           <option value="">Selecione</option>
@@ -159,7 +209,9 @@ export function OrderForm({
           onChange={setTemplateId}
         />
       )}
-      <Submit busy={mutation.busy}>Abrir ordem de serviço</Submit>
+      <Submit busy={mutation.busy}>
+        {reminder ? "Gerar nova OS" : "Abrir ordem de serviço"}
+      </Submit>
       {mutation.feedback}
     </form>
   );
@@ -341,6 +393,8 @@ export function OrderPanel({
   gallery,
   templates,
   portalLink,
+  reminders,
+  fiscal,
 }: {
   initial: Order;
   csrf: string;
@@ -348,7 +402,10 @@ export function OrderPanel({
   gallery: Gallery;
   templates?: ChecklistTemplate[];
   portalLink?: LinkStatus;
+  reminders?: OrderReminders;
+  fiscal: FiscalRecord | null;
 }) {
+  const router = useRouter();
   const [order, setOrder] = useState(initial);
   const mutation = useMutation(csrf);
   const refreshQuote = useMutation(csrf);
@@ -374,7 +431,10 @@ export function OrderPanel({
       `/orders/${order.id}/${path}`,
       "POST",
       body,
-      setOrder,
+      (result) => {
+        setOrder(result);
+        if (path === "finish" || path === "cancel") router.refresh();
+      },
     );
   }
   return (
@@ -555,6 +615,65 @@ export function OrderPanel({
         </section>
       )}
       {mutation.feedback}
+      {reminders &&
+        (order.status === "finished" ||
+          reminders.origin ||
+          reminders.service_amount !== null) && (
+          <section className={panel}>
+            <h2 className={heading}>Retornos e próxima manutenção</h2>
+            {reminders.origin && (
+              <p>
+                Atendimento gerado a partir de um retorno.{" "}
+                <Link
+                  className={inlineLink}
+                  href={`/recorrencia/${reminders.origin.id}`}
+                >
+                  Consultar retorno de origem
+                </Link>
+              </p>
+            )}
+            {reminders.service_amount !== null && (
+              <p>
+                Valor registrado para o serviço sem orçamento:{" "}
+                {currency.format(reminders.service_amount)}
+              </p>
+            )}
+            {reminders.next ? (
+              <p>
+                <Link
+                  className={inlineLink}
+                  href={`/recorrencia/${reminders.next.id}`}
+                >
+                  Consultar próxima manutenção
+                </Link>
+                {" · "}
+                {civilDate(reminders.next.due_date)} ·{" "}
+                {reminderStatuses[reminders.next.status]}
+              </p>
+            ) : (
+              order.status === "finished" && (
+                <Link
+                  className={`${primaryLinkClass} justify-self-start`}
+                  href={`/recorrencia/nova?origem=${order.id}`}
+                >
+                  Agendar próxima manutenção
+                </Link>
+              )
+            )}
+          </section>
+        )}
+      {permissions.includes("notifications:manage") && (
+        <NotificationSimulation
+          path={`/orders/${order.id}/notifications`}
+          history={`/notificacoes?order_id=${order.id}`}
+          csrf={csrf}
+          kind="update"
+        />
+      )}
+      {order.status === "finished" &&
+        permissions.includes("fiscal:simulate") && (
+          <FiscalSimulation orderId={order.id} initial={fiscal} csrf={csrf} />
+        )}
       <section className={panel}>
         <h2 className={heading}>Histórico da OS</h2>
         <ol className="grid gap-4 border-l border-border pl-4">

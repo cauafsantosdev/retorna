@@ -18,6 +18,7 @@ from app.orders.schemas import (
     Transition,
     WorkflowInput,
 )
+from app.recurrence.models import MaintenanceReminder
 from app.registry.models import CatalogItem, CatalogKind, Equipment
 from app.registry.service import active_customer, get_equipment, get_record
 
@@ -89,6 +90,7 @@ def add_event(
     public: bool = False,
     public_note: str = "",
     internal_note: str = "",
+    occurred_at: datetime | None = None,
 ) -> None:
     db.add(
         OrderEvent(
@@ -101,12 +103,18 @@ def add_event(
             public=public,
             public_note=public_note,
             internal_note=internal_note,
+            created_at=occurred_at,
         )
     )
 
 
 def create_order(
-    db: Session, actor: User, data: OrderCreate, *, order_id: UUID | None = None
+    db: Session,
+    actor: User,
+    data: OrderCreate,
+    *,
+    order_id: UUID | None = None,
+    created_at: datetime | None = None,
 ) -> WorkOrder:
     """Validate tenant links and freeze the selected service and ordered workflow steps."""
     company_id = actor.company_id
@@ -129,13 +137,14 @@ def create_order(
         service_name=service.name,
         workflow_name=flow.name,
         steps=[dict(step) for step in flow.steps],
+        created_at=created_at,
     )
     if order_id is not None:
         order.id = order_id
     db.add(order)
     db.flush()
     checklists.select_template(db, order, data.checklist_template_id)
-    add_event(db, order, actor, "created", destination=0)
+    add_event(db, order, actor, "created", destination=0, occurred_at=created_at)
     return order
 
 
@@ -249,7 +258,12 @@ def require_approval(db: Session, order: WorkOrder) -> None:
 
 
 def close_order(
-    db: Session, order: WorkOrder, actor: User, *, cancel_reason: str | None = None
+    db: Session,
+    order: WorkOrder,
+    actor: User,
+    *,
+    cancel_reason: str | None = None,
+    closed_at: datetime | None = None,
 ) -> None:
     """Close once under the company lock, allowing safe retries of the same outcome."""
     target = "canceled" if cancel_reason is not None else "finished"
@@ -260,8 +274,17 @@ def close_order(
         require_approval(db, order)
         checklists.require_complete(db, order)
     order.status = target
-    order.closed_at = datetime.now(UTC)
-    add_event(db, order, actor, target, internal_note=cancel_reason or "")
+    order.closed_at = closed_at or datetime.now(UTC)
+    add_event(db, order, actor, target, internal_note=cancel_reason or "", occurred_at=closed_at)
+    reminder = db.scalar(
+        select(MaintenanceReminder).where(
+            MaintenanceReminder.company_id == order.company_id,
+            MaintenanceReminder.generated_order_id == order.id,
+        )
+    )
+    if reminder is not None:
+        reminder.status = "completed" if target == "finished" else "canceled"
+        reminder.resolved_at = order.closed_at
 
 
 def detail(db: Session, order: WorkOrder) -> OrderView:

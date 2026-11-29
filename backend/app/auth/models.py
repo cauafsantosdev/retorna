@@ -16,11 +16,17 @@ class Role(StrEnum):
 
 class Company(Base):
     __tablename__ = "companies"
+    __table_args__ = (
+        sa.CheckConstraint(
+            "inactivity_days BETWEEN 1 AND 3650", name="ck_companies_inactivity_days"
+        ),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
     name: Mapped[str] = mapped_column(sa.String(120))
     email: Mapped[str | None] = mapped_column(sa.String(254))
     phone: Mapped[str | None] = mapped_column(sa.String(32))
+    inactivity_days: Mapped[int] = mapped_column(server_default="180")
     created_at: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), server_default=sa.func.now()
     )

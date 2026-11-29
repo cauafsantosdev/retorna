@@ -28,7 +28,7 @@ def filter_status[T: ScopedRecord](query: Select[T], model: type[T], status: Sta
     return query
 
 
-def paginate[T: ScopedRecord, V: BaseModel](
+def paginate[T, V: BaseModel](
     db: Session, query: Select[T], page: int, page_size: int, view: type[V]
 ) -> Page[V]:
     total = db.scalar(select(func.count()).select_from(query.order_by(None).subquery())) or 0

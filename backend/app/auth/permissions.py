@@ -26,6 +26,11 @@ class Permission(StrEnum):
     CHECKLIST_MANAGE = "checklists:manage"
     EVIDENCE_SHARE = "evidence:share"
     PORTAL_MANAGE = "portal:manage"
+    RECURRENCE_MANAGE = "recurrence:manage"
+    RECURRENCE_SETTINGS = "recurrence:settings"
+    DASHBOARD_READ = "dashboard:read"
+    NOTIFICATION_MANAGE = "notifications:manage"
+    FISCAL_SIMULATE = "fiscal:simulate"
 
 
 PERMISSIONS: dict[Role, frozenset[Permission]] = {
@@ -53,6 +58,11 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.CHECKLIST_MANAGE,
             Permission.EVIDENCE_SHARE,
             Permission.PORTAL_MANAGE,
+            Permission.RECURRENCE_MANAGE,
+            Permission.RECURRENCE_SETTINGS,
+            Permission.DASHBOARD_READ,
+            Permission.NOTIFICATION_MANAGE,
+            Permission.FISCAL_SIMULATE,
         }
     ),
     Role.ATTENDANT: frozenset(
@@ -71,6 +81,9 @@ PERMISSIONS: dict[Role, frozenset[Permission]] = {
             Permission.ORDER_CANCEL,
             Permission.EVIDENCE_SHARE,
             Permission.PORTAL_MANAGE,
+            Permission.RECURRENCE_MANAGE,
+            Permission.DASHBOARD_READ,
+            Permission.NOTIFICATION_MANAGE,
         }
     ),
     Role.TECHNICIAN: frozenset(

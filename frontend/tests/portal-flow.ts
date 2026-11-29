@@ -60,6 +60,15 @@ export async function exercisePortal(
     }),
     201,
   );
+  const checklist = (
+    await json<{ id: string; name: string }[]>(
+      await admin.request.get(
+        `/api/v1/checklist-templates?service_id=${service.id}`,
+      ),
+    )
+  ).find(({ name }) => name === "Verificações de bancada");
+  if (!checklist)
+    throw new Error("O seed deve incluir o checklist de bancada.");
   const equipmentLink = {
     customer_id: equipment.customer.id,
     equipment_id: equipment.id,
@@ -89,6 +98,7 @@ export async function exercisePortal(
         workflow_id: flow.id,
         quote_id: quoteId ?? null,
         without_quote: !quoteId,
+        checklist_template_id: quoteId ? checklist.id : null,
         diagnosis: "Diagnóstico interno de ensaio",
         internal_note: "Nota interna de ensaio",
         wait_reason: "Motivo de espera interno",
@@ -340,4 +350,5 @@ export async function exercisePortal(
   } finally {
     await viewer.close();
   }
+  return { ...order, workflowId: flow.id };
 }
