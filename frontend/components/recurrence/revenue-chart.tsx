@@ -54,8 +54,8 @@ export function RevenueChart({ months }: { months: DashboardData["monthly"] }) {
               domain={[0, (max: number) => Math.max(1, max)]}
             />
             <Tooltip
-              formatter={(value) => [
-                currency.format(Number(value)),
+              formatter={(_value, _name, item) => [
+                item.payload.display,
                 "Faturamento",
               ]}
             />

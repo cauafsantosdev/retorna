@@ -46,7 +46,7 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 | P06 | Concluída | `:/adiciona acompanhamento e aprovacao` | `make lint typecheck test build e2e` em Docker. 41 testes pytest e 20 testes Playwright aprovados, com quatro omissões previstas no cenário de cadastros. Portal exercitado em 1920 e 390 px. `make up migrate health` em pilha isolada, com quatro HTTP 200 e migração de dados da P05. Caddy 2.10.2 local validado com foto pública, link inválido e falha de upstream. | Conferência do Caddy real, HTTPS e R2 na implantação autorizada. |
 | P07 | Concluída | `:/implementa retornos indicadores e simulacoes` | `make lint typecheck test build up migrate health e2e` em Docker. 47 testes pytest e esquema sem divergência. 20 testes Playwright aprovados e quatro omissões previstas no cenário de cadastros. O fluxo de retorno e simulações passou em 1920 e 390 px. A atualização de `0006_portal` para `0007_recurrence` preservou os registros anteriores em banco isolado. Quatro verificações HTTP 200 e seed repetido com os mesmos quatro retornos. | — |
 | P08 | Concluída | `:/finaliza experiencia responsiva e dados demonstrativos` | `make lint typecheck test build up migrate health` em Docker. 48 testes pytest, esquema sem divergência e quatro respostas HTTP 200. `make e2e` em rede Docker interna com 26 testes aprovados e quatro omissões previstas no cenário separado de cadastros. Fluxo do §7 em 1920 e 390 px. Revisão visual em seis tamanhos. `make demo-build`, `make demo-up` e `make reset-demo` verificados em pilha descartável, com inicialização e reset usando as imagens locais. | — |
-| P09 | Pendente | — | — | — |
+| P09 | Concluída em ambiente local | `:/corrige falhas da auditoria do prototipo` | `make lint test typecheck build` em Docker, 49 testes pytest e esquema Alembic sem divergência. `make e2e` com 26 aprovados, quatro combinações de cadastros previstas como omitidas e 75 capturas inspecionadas. `make up migrate health`, seed repetido, reinício, Caddy local e demo offline conferidos. | HTTPS, proxy, PostgreSQL e R2 reais, restauração e limites do ambiente público a validar na implantação autorizada. |
 | P10 | Pendente | — | — | — |
 
 ## Decisões técnicas e desvios
@@ -119,6 +119,40 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 Prompt da imagem de bancada usado no ImageGen
 
 > Use case: photorealistic-natural. Editorial hero photograph for Retorna, a Brazilian service and maintenance management site. Wide 4:3 composition: from slightly above, anonymous technician's navy-sleeved forearms and hands using a compact precision screwdriver to service an open generic laptop on a light clean workbench. A few neatly placed hand tools, parts tray, teal workshop cabinets softly out of focus, natural daylight, understated deep navy and petroleum teal palette, realistic textures. Frame out faces and any identity. No logos, lettering, screens with text, paperwork, serial numbers, plates, or watermarks.
+
+### P09 · 29 de novembro de 2026
+
+A auditoria começou na `37424cf`, com as etapas P01–P08 concluídas e a árvore de trabalho limpa. A revisão Alembic de referência é `0007_recurrence`. O ambiente de integração usa PostgreSQL e armazenamento local descartáveis. O ensaio de reinício usa volumes próprios para conferir a persistência.
+
+| Critério | Evidência conferida |
+|---|---|
+| F01 · Acesso e perfis | `test_auth*.py` e `auth.spec.ts` conferem sessão HttpOnly, revogação, expiração, desativação, CSRF e origem, último administrador e escopo de empresa. Configuração de cookie Secure e exigência de HTTPS verificadas nos testes de produção. |
+| F02 · Cadastros | `test_registry.py` e `registry.spec.ts` verificam busca, filtros, persistência, preço, arquivamento e vínculo cliente/equipamento. Os detalhes consultam o histórico de OS pela API. |
+| F03 · Fluxos | `test_orders.py` e `orders-flow.ts` verificam arraste, botões de reordenação, snapshot, transições e histórico. `auth.spec.ts` confere a entrada e a devolução de foco do editor e reordenação por teclado nas seis dimensões. |
+| F04 · Orçamentos e OS | `test_orders.py` e `test_portal.py` verificam centavos, versões e valores preservados, concorrência, repetição de decisão, rejeição e regras de início e encerramento. O E2E percorre criação, envio, aprovação e entrega com registros persistidos. |
+| F05 · Checklist | `test_checklists.py` e `checklists-flow.ts` conferem snapshot, autoria, preservação de checklist iniciado e bloqueio de finalização com item obrigatório pendente. |
+| F06 · Evidências | `test_evidence.py`, `test_storage.py`, `test_portal.py` e E2E conferem tipo real, limite do formulário e da galeria, rejeição de tipos proibidos, sanitização de imagens, download, privacidade e recuperação de falhas. Via Next, um PDF privado de 10 MiB retornou 201 e um byte a mais retornou 413. Após recriar os containers, os hashes SHA-256 das duas evidências do seed permaneceram iguais. |
+| F07 · Portal | `test_portal.py` e `portal-flow.ts` conferem expiração, rotação, revogação, escopo, cotas, decisão versionada, QR local e ausência de informações internas, etapas ocultas e anexos privados. O Caddy 2.10.2 local respondeu 200 para portal e imagem pública, 404 para credencial inválida e 502 genérico na falha do upstream, sempre com cabeçalhos de privacidade. A credencial de ensaio ficou ausente dos logs da API, Next e Caddy. |
+| F08 · Recorrência | `test_recurrence.py` e `recurrence-flow.ts` conferem datas civis, filtros, inatividade, vínculo com a OS original e conversão concorrente idempotente. O retorno fica concluído na finalização do novo serviço. |
+| F09 · Dashboard | `test_recurrence.py` confere valores conhecidos, fronteiras de horário de São Paulo, agregações, OS abertas e estimativas separadas. `demo.spec.ts` verifica o dashboard e o gráfico no navegador. Em um ensaio adicional no Chromium, o valor do tooltip coincidiu com o decimal fornecido pela API. |
+| F10 · Simulações | `test_recurrence.py` e `recurrence-flow.ts` conferem permissões, persistência, rótulos e idempotência fiscal. |
+| F11 · Landing | `demo.spec.ts` confere o CTA, os preços, Enterprise sob consulta, imagem local e ausência de chamadas para outra origem na landing e na área de trabalho ensaiada. |
+| F12 · Responsividade | Chromium em 1920 × 1080, 1366 × 768, 1280 × 720, 768 × 1024, 390 × 844 e 360 × 800. Foram inspecionadas 75 capturas de login, landing, painel, clientes, equipamentos, catálogo, editor de fluxo, OS, checklist, galeria, agenda, portal e menu móvel. O DOM foi verificado quanto à largura da página, reflow a 640 px no cenário de projetor, foco, operação por teclado e contraste da borda do campo. O ciclo integral foi exercitado em 1920 e 390 px. |
+
+- Em `backend/app/errors.py` e `backend/app/main.py`, falhas inesperadas usam diagnóstico genérico nos logs, inclusive se a transmissão falhar depois do início da resposta. `backend/tests/test_errors.py` confere mensagens e logs sem detalhes da exceção original.
+- Em `frontend/next.config.ts`, agenda e notificações recebem explicitamente `no-store`, `noindex` e referrer de mesma origem. Os ajustes em `frontend/app/globals.css` e `frontend/components/orders/workflows.tsx` tornam os campos e o foco do editor mais visíveis. `frontend/components/recurrence/revenue-chart.tsx` mantém o valor decimal original no tooltip. As verificações e capturas são reproduzíveis em `frontend/tests/`.
+- `make lint test typecheck build` executou Ruff, ESLint, Prettier, 49 testes pytest, mypy com 70 arquivos, geração de tipos Next, TypeScript e os dois builds. `make e2e` aprovou 26 cenários. As quatro omissões são as dimensões fora de desktop e 390 px no cenário separado de cadastro completo, conforme a configuração anterior.
+- `make up migrate health` em uma pilha nova aplicou a cadeia até `0007_recurrence`, sem diferenças em `alembic check`, com quatro HTTP 200. O seed repetido conservou OS, orçamento de R$ 177,30, datas relativas e arquivos. A recriação dos containers manteve o banco e os objetos. `make demo-build`, `make demo-up` e `make reset-demo` foram verificados com imagens preparadas, namespace de rede isolado para os dois últimos comandos e frontend alcançável pelo loopback.
+- A revisão de `compose.yaml`, Dockerfiles e configuração confirmou apenas o frontend publicado em loopback e processos de aplicação como UIDs 10001 e 1000. Consultas auditadas usam parâmetros via SQLAlchemy. A busca por padrões de chaves e tokens nos arquivos versionados e histórico Git ficou sem ocorrências. `pnpm audit --json` analisou 507 dependências e `pip-audit 2.10.0` analisou 56 pacotes instalados no container de verificação, sem avisos nas bases consultadas.
+- Limites de verificação: cotas por processo, validação de PDF sem antivírus, testes de S3 com stub e Chromium com emulação de toque. Câmera física, outros navegadores, pacotes do sistema das imagens e carga de produção ficaram fora da verificação. O fragmento do Caddy foi conferido por HTTP local. HTTPS, topologia, credenciais, backup/restauração e R2 do ambiente real dependem da implantação autorizada. `compose.prod.yaml` e CI/CD pertencem à P10.
+
+#### Checklist P09
+
+- [x] Conferir F01–F12, fluxo integral persistido, seed relativo, centavos, snapshots e concorrência.
+- [x] Conferir permissões, CSRF, credenciais públicas, anexos, SQL, dependências, portas, processos e logs.
+- [x] Executar lint, tipos, integração, builds, migração limpa, reinício e demonstração offline.
+- [x] Exercitar E2E e inspecionar capturas nas seis dimensões previstas.
+- [ ] Validar as condições do ambiente público na implantação autorizada.
 
 ## Checklist de aceite da demo
 

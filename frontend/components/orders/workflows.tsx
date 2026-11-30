@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DndContext,
   KeyboardSensor,
@@ -81,7 +81,7 @@ function SortableStep({
           aria-roledescription="etapa reordenável"
           {...listeners}
           aria-label={`Arrastar etapa ${index + 1}`}
-          className="grid size-11 shrink-0 touch-none place-items-center rounded-lg border border-border"
+          className="grid size-11 shrink-0 touch-none place-items-center rounded-lg border border-input outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring"
         >
           <GripVertical />
         </button>
@@ -155,6 +155,10 @@ function FlowForm({
   const [rows, setRows] = useState<Row[]>(() =>
     flow ? flow.steps.map((s) => ({ ...s, key: rowKey() })) : [blank()],
   );
+  const nameInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    nameInput.current?.focus();
+  }, []);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, {
@@ -192,6 +196,7 @@ function FlowForm({
       <h2 className={heading}>{flow ? "Editar fluxo" : "Novo fluxo"}</h2>
       <Label label="Nome do fluxo">
         <input
+          ref={nameInput}
           className={input}
           name="name"
           required
@@ -288,17 +293,32 @@ export function Workflows({
   const [flows, setFlows] = useState(initial);
   const [editing, setEditing] = useState<Flow | null | undefined>(undefined);
   const [archived, setArchived] = useState(false);
+  const editorTrigger = useRef<HTMLButtonElement>(null);
   const mutation = useMutation(csrf);
   const filtered = flows.filter((f) => Boolean(f.archived_at) === archived);
-  function update(flow: Flow) {
-    setFlows((old) => [...old.filter((f) => f.id !== flow.id), flow]);
+  function openEditor(flow: Flow | null, trigger: HTMLButtonElement) {
+    editorTrigger.current = trigger;
+    setEditing(flow);
+  }
+  function closeEditor() {
     setEditing(undefined);
+    editorTrigger.current?.focus();
+  }
+  function update(flow: Flow) {
+    setFlows((old) =>
+      old.some((f) => f.id === flow.id)
+        ? old.map((f) => (f.id === flow.id ? flow : f))
+        : [...old, flow],
+    );
+    if (editing !== undefined) closeEditor();
   }
   return (
     <div className="max-w-4xl">
       <h1 className={title}>Modelos de fluxo</h1>
       <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button onClick={() => setEditing(null)}>Criar fluxo</Button>
+        <Button onClick={(event) => openEditor(null, event.currentTarget)}>
+          Criar fluxo
+        </Button>
         <label className="flex gap-2">
           <input
             type="checkbox"
@@ -313,7 +333,7 @@ export function Workflows({
           key={editing?.id ?? "new"}
           flow={editing}
           busy={mutation.busy}
-          cancel={() => setEditing(undefined)}
+          cancel={closeEditor}
           save={(body) =>
             void mutation.run<Flow>(
               editing ? `/workflows/${editing.id}` : "/workflows",
@@ -346,10 +366,7 @@ export function Workflows({
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
-              onClick={() => {
-                setEditing(flow);
-                window.scrollTo(0, 0);
-              }}
+              onClick={(event) => openEditor(flow, event.currentTarget)}
             >
               Editar {flow.name}
             </Button>

@@ -1,10 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-
-async function fit(page: Page) {
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
-    .toBeLessThanOrEqual(page.viewportSize()!.width);
-}
+import { capture, fit } from "./visual";
 
 async function checkZoomReflow(page: Page) {
   const viewport = page.viewportSize()!;
@@ -12,17 +7,6 @@ async function checkZoomReflow(page: Page) {
   await page.setViewportSize({ width: 640, height: 360 });
   await fit(page);
   await page.setViewportSize(viewport);
-}
-
-async function capture(page: Page, screen: string, name: string) {
-  await fit(page);
-  if (process.env.E2E_CAPTURE === "1") {
-    await page.screenshot({
-      path: `/tmp/retorna-screens/${screen}-${name}.png`,
-      animations: "disabled",
-      fullPage: true,
-    });
-  }
 }
 
 test("inspect the landing, seeded workspace and public portal at each resolution", async ({
@@ -34,6 +18,7 @@ test("inspect the landing, seeded workspace and public portal at each resolution
   const showcase = process.env.E2E_SHOWCASE_PATH;
   if (!password || !showcase)
     throw new Error("Ambiente de demonstração indisponível.");
+  test.setTimeout(60_000);
 
   const externalRequests: string[] = [];
   await page.route("**/*", (route) => {
@@ -72,6 +57,7 @@ test("inspect the landing, seeded workspace and public portal at each resolution
 
   await page.getByRole("link", { name: "Acessar demonstração" }).click();
   await expect(page).toHaveURL(/\/login$/);
+  await capture(page, info.project.name, "login");
   await page
     .getByLabel("E-mail", { exact: true })
     .fill("atendimento@oficina-horizonte.example.com");
@@ -114,6 +100,29 @@ test("inspect the landing, seeded workspace and public portal at each resolution
       : page.getByRole("table"),
   ).toBeVisible();
   await capture(page, info.project.name, "clientes");
+  for (const [path, heading] of [
+    ["equipamentos", "Equipamentos"],
+    ["catalogo", "Catálogo"],
+  ]) {
+    await page.goto(`/${path}`);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+    await capture(page, info.project.name, path);
+  }
+
+  const agenda = await page.goto("/recorrencia");
+  expect(agenda?.headers()["cache-control"]).toContain("no-store");
+  expect(agenda?.headers()["referrer-policy"]).toBe("same-origin");
+  expect(agenda?.headers()["x-robots-tag"]).toBe("noindex");
+  await expect(
+    page.getByRole("heading", { name: "Agenda de retornos" }),
+  ).toBeVisible();
+  await capture(page, info.project.name, "recorrencia");
+  await checkZoomReflow(page);
+
+  const notifications = await page.goto("/notificacoes");
+  expect(notifications?.headers()["cache-control"]).toContain("no-store");
+  expect(notifications?.headers()["referrer-policy"]).toBe("same-origin");
+  expect(notifications?.headers()["x-robots-tag"]).toBe("noindex");
 
   await page.goto("/ordens?q=Bancada+Demo");
   await page
@@ -140,16 +149,16 @@ test("inspect the landing, seeded workspace and public portal at each resolution
   ).toBeVisible();
   await capture(page, info.project.name, "ordem");
   await checkZoomReflow(page);
-  if (narrow && process.env.E2E_CAPTURE === "1") {
-    for (const [label, file] of [
-      ["Checklist técnico", "checklist"],
-      ["Evidências da OS", "evidencias"],
-    ]) {
-      await page.getByRole("region", { name: label }).screenshot({
-        path: `/tmp/retorna-screens/${info.project.name}-${file}.png`,
-        animations: "disabled",
-      });
-    }
+  for (const [label, file] of [
+    ["Checklist técnico", "checklist"],
+    ["Evidências da OS", "evidencias"],
+  ]) {
+    await capture(
+      page,
+      info.project.name,
+      file,
+      page.getByRole("region", { name: label }),
+    );
   }
 
   const publicPage = await browser.newPage({
@@ -159,11 +168,11 @@ test("inspect the landing, seeded workspace and public portal at each resolution
     hasTouch: info.project.use.hasTouch,
   });
   try {
-    const ok = await publicPage
-      .goto(showcase)
-      .then((response) => response?.ok())
-      .catch(() => false);
-    expect(ok, "Portal da OS sem sessão").toBe(true);
+    const response = await publicPage.goto(showcase).catch(() => null);
+    expect(response?.ok(), "Portal da OS sem sessão").toBe(true);
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(response?.headers()["x-robots-tag"]).toContain("noindex");
     await expect(
       publicPage.getByRole("heading", { name: "Acompanhe sua OS" }),
     ).toBeVisible();

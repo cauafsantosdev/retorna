@@ -10,6 +10,19 @@ test("login fits the viewport and supports keyboard navigation", async ({
   ).toBeVisible();
   await expect(page.getByLabel("E-mail")).toBeEditable();
   await expect(page.getByLabel("Senha")).toBeEditable();
+  const fieldContrast = await page.getByLabel("E-mail").evaluate((field) => {
+    function luminance(color: string) {
+      const channels = color.match(/\d+/g)!.map((channel) => {
+        const s = Number(channel) / 255;
+        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    }
+    const { backgroundColor, borderTopColor } = getComputedStyle(field);
+    const values = [luminance(backgroundColor), luminance(borderTopColor)];
+    return (Math.max(...values) + 0.05) / (Math.min(...values) + 0.05);
+  });
+  expect(fieldContrast).toBeGreaterThanOrEqual(3);
   await page.keyboard.press("Tab");
   await expect(
     page.getByRole("link", { name: "Ir para o acesso da empresa" }),

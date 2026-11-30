@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { exerciseChecklists } from "./checklists-flow";
 import { exercisePortal } from "./portal-flow";
 import { exerciseRecurrence } from "./recurrence-flow";
+import { capture } from "./visual";
 
 async function signIn(page: Page, email: string, password: string) {
   await page.getByLabel("E-mail", { exact: true }).fill(email);
@@ -51,6 +52,25 @@ test("sign in, reload, administer accounts and end a real session", async ({
   expect(
     await page.evaluate(() => document.cookie.includes("retorna_session")),
   ).toBe(false);
+
+  await navigate(page, "Modelos de fluxo");
+  const editWorkflow = page.getByRole("button", {
+    name: "Editar Oficina mecânica",
+  });
+  await editWorkflow.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByLabel("Nome do fluxo")).toBeFocused();
+  await capture(page, info.project.name, "fluxo");
+  const moveDown = page.getByRole("button", { name: "Descer etapa 1" });
+  const firstStep = page.getByLabel("Etapa 1", { exact: true });
+  const secondStep = await page
+    .getByLabel("Etapa 2", { exact: true })
+    .inputValue();
+  await moveDown.focus();
+  await page.keyboard.press("Enter");
+  await expect(firstStep).toHaveValue(secondStep);
+  await page.getByRole("button", { name: "Cancelar edição" }).click();
+  await expect(editWorkflow).toBeFocused();
 
   await navigate(page, "Empresa");
   await expect(page.getByRole("heading", { name: "Empresa" })).toBeVisible();

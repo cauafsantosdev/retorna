@@ -58,7 +58,7 @@ Prepare duas janelas no mesmo navegador. Use a primeira para a empresa e a segun
 | 1:25–2:35 | Na janela da empresa, entre como técnico e abra a mesma OS com o dispositivo móvel do navegador. Inicie a execução, marque **Verificar inicialização do equipamento** e salve a verificação. Envie a imagem preparada com a categoria **Depois**. Em **Etapa**, escolha **Reparo**, marque a mudança como pública e registre. Volte ao administrador para autorizar o compartilhamento da nova evidência. Atualize a janela do cliente e mostre a mudança e a imagem. |
 | 2:35–3:45 | Finalize a OS e agende a próxima manutenção para daqui a cinco dias. Abra a agenda, a ficha do retorno e o histórico da OS. Simule o lembrete na ficha e a NFS-e na OS como administrador. No painel, mostre a previsão dos retornos e o faturamento gerencial atualizado. |
 
-Para ensaiar o cadastro integral, crie um cliente e um equipamento fictícios, emita um orçamento para o equipamento e abra uma OS com os modelos de fluxo e checklist da bancada. O Playwright percorre esse caminho até a aprovação, evidência, finalização e recorrência em desktop e em 390 px. Para capturar telas da base sintética em seis tamanhos, use `E2E_SCREENSHOTS=/tmp/retorna-capturas make e2e`. As capturas incluem apenas as telas de apresentação e deixam fora formulários de senha e links ou QR Codes em exibição.
+Para ensaiar o cadastro integral, crie um cliente e um equipamento fictícios, emita um orçamento para o equipamento e abra uma OS com os modelos de fluxo e checklist da bancada. O Playwright percorre esse caminho até a aprovação, evidência, finalização e recorrência em desktop e em 390 px. Para reproduzir as capturas da auditoria, use `E2E_SCREENSHOTS=/tmp/retorna-capturas make e2e`. Em cada tamanho são capturados login vazio, landing, painel, clientes, equipamentos, catálogo, editor de fluxo, OS, checklist, galeria, recorrência e portal. Tablet e celulares também têm uma captura do menu. As capturas são feitas com dados fictícios, sem senhas ou links e QR Codes em exibição.
 
 ## Organização e contratos
 
@@ -172,7 +172,7 @@ Todos os caminhos da tabela têm prefixo `/api/v1`. As mutações exigem origem 
 | `/configuracoes` e `/configuracoes/usuarios` | Como administrador, edite os dados da empresa, cadastre um usuário fictício e altere seu perfil ou situação. No celular, abra o menu para navegar. |
 | `/clientes` e `/equipamentos` | Cadastre um cliente, crie um equipamento vinculado, edite o identificador e recarregue o detalhe. Arquive o equipamento e depois o cliente. Encontre ambos com o filtro **Arquivados**. |
 | `/catalogo` | Como administrador, cadastre um item com preço `1,005`, confira R$ 1,01 e filtre pelo tipo. Como atendente, consulte os itens e teste o bloqueio da edição. |
-| `/configuracoes/fluxos` | Crie um modelo com duas etapas, reordene e salve. |
+| `/configuracoes/fluxos` | Abra um modelo pelo teclado. Confira o foco em **Nome do fluxo**, reordene com os botões e cancele para conferir o retorno do foco. Crie um modelo com duas etapas, reordene e salve. |
 | `/configuracoes/checklists` | Crie um modelo por serviço com um item obrigatório e outro opcional. Reordene e selecione o modelo em uma OS aberta. |
 | `/orcamentos` | Crie um orçamento com itens, confira o total, registre o envio e abra uma OS usando o modelo. |
 | `/ordens` | Mude de etapa, confira o histórico e o bloqueio da execução. Registre aprovação manual no orçamento. Volte à OS, inicie e finalize. Reabra para conferir os dados e o histórico. |

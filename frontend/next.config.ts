@@ -17,6 +17,8 @@ const config: NextConfig = {
       "/catalogo/:path*",
       "/orcamentos/:path*",
       "/ordens/:path*",
+      "/recorrencia/:path*",
+      "/notificacoes/:path*",
     ].map((source) => ({
       source,
       headers: [
