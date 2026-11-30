@@ -1,0 +1,53 @@
+name: Docker CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_DISABLE_ENV_FILE: "1"
+      COMPOSE_PROJECT_NAME: retorna-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate Compose and deployment scripts
+        run: |
+          docker compose config --quiet
+          docker compose --env-file .env.prod.example -f compose.prod.yaml config --quiet
+          for script in scripts/deploy.sh scripts/ship-release.sh scripts/public-health.sh; do
+            bash -n "$script"
+          done
+        env:
+          IMAGE_TAG: "0000000000000000000000000000000000000000"
+          APP_BASE_URL: https://retorna.example.invalid
+          DATABASE_URL: postgresql+psycopg://retorna:ci-only@postgres:5432/retorna
+          S3_ENDPOINT_URL: https://s3.example.invalid
+          S3_BUCKET: retorna-ci
+          S3_ACCESS_KEY_ID: ci-only
+          S3_SECRET_ACCESS_KEY: ci-only
+      - name: Check lint, types, schema and API tests
+        run: make lint typecheck test
+      - name: Build runtime images
+        run: make build
+      - name: Build production frontend rewrite
+        run: docker build --target runtime --build-arg INTERNAL_API_URL=http://retorna-backend:8000 frontend
+      - name: Run isolated Chromium E2E
+        run: make e2e
+      - name: Clean up CI resources
+        if: always()
+        run: make down

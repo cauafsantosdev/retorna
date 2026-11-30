@@ -92,62 +92,25 @@ Para simplificar a demo e evitar URLs temporárias vazando, o padrão é **downl
 - Provisionar banco `retorna` e role dedicada com login e senha forte, sem superusuário, sem acesso a outros bancos; owner/migrações autorizadas apenas no banco dedicado. O comando de criação depende de como o PostgreSQL atual está administrado. Elaborar runbook manual com placeholders, nunca executar contra instância errada. Separar ambiente de teste local.
 - Confirmar backup/restore do banco exclusivo e dos objetos R2; verificar se a rotina existente inclui o novo banco (não assumir). Backup PostgreSQL e retenção dos objetos não equivalem automaticamente a recuperação completa. Demonstrar procedimento de restore em ambiente isolado, sem apagar produção.
 
-## 6. Caddy (fragmento ilustrativo, revisar antes de aplicar)
+## 6. Caddy
 
-```caddyfile
-<HOSTNAME> {
-    log {
-        output discard
-    }
-
-    @portal path /acompanhar /acompanhar/* /api/v1/portal /api/v1/portal/*
-    header @portal {
-        >Cache-Control "private, no-store"
-        >Referrer-Policy "no-referrer"
-        >X-Robots-Tag "noindex, nofollow, noarchive"
-    }
-
-    @api path /api/v1 /api/v1/*
-    handle @api {
-        reverse_proxy retorna-backend:8000
-    }
-    handle {
-        reverse_proxy retorna-frontend:3000
-    }
-
-    handle_errors {
-        header @portal {
-            Cache-Control "private, no-store"
-            Referrer-Policy "no-referrer"
-            X-Robots-Tag "noindex, nofollow, noarchive"
-        }
-        respond @portal "Acompanhamento temporariamente indisponível." {err.status_code}
-        respond "{err.status_text}" {err.status_code}
-    }
-}
-```
-
-O Caddy já existente termina HTTPS; confirmar DNS, certificado, aliases e sintaxe com o comando de validação do container atual. Não inventar domínio nem editar Caddyfile remoto. Proteger endpoints e rotas públicas: não registrar caminhos com tokens de acompanhamento nos access logs, logs Next/Uvicorn e rastreamento; desabilitar ou redigir campos de URL/caminho em tais logs, confirmar por teste. Não registrar credenciais, cookies ou URLs assinadas. Restringir rate limit em login e decisões públicas com mecanismo simples, compatível com proxy confiável e sem Redis (um worker demonstrativo, limites básicos; não prometer defesa distribuída). Cabeçalhos de segurança, no-store nas áreas sensíveis, referrer policy e bloqueio de indexação para portal.
-
-O fragmento descarta access logs do site inteiro, inclusive cabeçalhos, redirecionamentos e requisições a mídias locais. Mantenha o Caddy sem depuração ou rastreamento de requisições neste site e confira que nenhum logger global grava `http.log.access` em outro destino. O tratamento de erros do portal devolve uma mensagem genérica para falhas de proxy. Mantenha o Next em modo de produção, sem instrumentação que registre URLs, cabeçalhos ou respostas. O Uvicorn inicia com `--no-access-log`. A API pública recebe a credencial por `Authorization` e não usa o token nos caminhos. Na conferência de implantação, gere e revogue um link descartável, force uma falha de encaminhamento em um ambiente isolado e procure o valor nos logs em memória, exibindo apenas o resultado da verificação. [Documentação do Caddy sobre access logs](https://caddyserver.com/docs/caddyfile/directives/log) · [Tratamento de erros](https://caddyserver.com/docs/caddyfile/directives/handle_errors)
+O [fragmento versionado](../deploy/Caddyfile.retorna.example) preserva o prefixo `/api/v1`, encaminha páginas ao Next e a API ao FastAPI, aplica no-store/noindex no portal e descarta access logs deste site. O [guia de implantação](DEPLOYMENT.md#8-preparar-e-validar-o-caddy) explica instalação, validação e reload no Caddy existente. O Uvicorn inicia sem access logs e o Next usa o runtime standalone de produção. Mantenha debug e logs globais de requisição desativados para este site. A API do portal recebe a credencial em `Authorization` e seus caminhos não contêm tokens.
 
 ## 7. CI/CD e implantação
 
-- CI em pull requests e pushes: verificar lockfiles, lint, typecheck, testes e build em Docker; PostgreSQL efêmero; nenhuma credencial R2/produção disponível para testes. E2E com storage local e screenshots; Playwright no container. Publicar artefatos de testes apenas sem segredos/tokens.
-- Build das imagens de backend e frontend no GitHub Actions, publicar no GHCR com tag por SHA e, se útil, digest; evitar build na VPS. Imagens multi-stage, usuário não root, `output: standalone` Next quando compatível, arquivos de produção mínimos. Não usar tag mutável como mecanismo exclusivo de rollback.
-- Deploy inicialmente **manual via `workflow_dispatch` ou procedimento local autorizado**, com `environment: production`, aprovação quando disponível, concorrência única, SSH/Tailscale conforme acesso existente, fingerprint/known_hosts validado (não `StrictHostKeyChecking=no`). Sem credencial inline. Se runner do GitHub não alcançar VPS por Tailscale, usar deploy manual pela estação com acesso; não expor SSH/abrir firewall para contornar. Confirmar com usuário mecanismo real e registry. Preferir credencial GHCR read-only se necessário.
-- `compose.prod.yaml`: somente frontend/backend + eventual job efêmero de migração; `restart: unless-stopped`, health checks, limites iniciais verificáveis (backend e frontend 0,5 vCPU / 512 MiB cada; medir e ajustar se necessário), redes externas e imagens SHA. Um worker backend inicialmente; migração `alembic upgrade head` como etapa única, não em cada worker. Não iniciar seed/reset automaticamente em startup. Não usar `docker compose down -v`, limpeza global/prune, destruir DB compartilhado, nem reiniciar serviços alheios.
-- Runbook: criar secrets/bucket/DB/hostname, validar `.env.prod` e Compose sem expor valores, registrar tag anterior e backup, pull das imagens, executar migration com imagem nova, `up -d` e health checks, validar HTTPS e fluxo central, monitorar consumo e logs. Se falhar, voltar tag anterior e executar `up -d`; migrações compatíveis com rollback ou recuperação manual de backup em caso de incompatibilidade. Nunca rodar downgrade destrutivo automaticamente. Segregar deploy/testes locais de operações reais. Não afirmar implantação concluída sem prova.
-- Monitoramento: integrar endpoint de saúde ao Uptime Kuma já existente se autorizado; Prometheus/Grafana/cAdvisor já presentes podem acompanhar containers. Não alterar stacks compartilhadas sem autorização. Testar capacidade sem sobrecarregar VPS. R2 separado dos backups existentes.
+- O [Docker CI](../.github/workflows/ci.yml) executa lint, tipos, testes, builds e Chromium E2E em PRs e em `main`. Usa PostgreSQL efêmero e armazenamento local, sem credenciais de produção.
+- A [release manual](../.github/workflows/release.yml) exige CI de `main` aprovado no SHA exato, constrói os alvos de produção no runner e publica as imagens privadas em `ghcr.io/cauafsantosdev/retorna-backend` e `ghcr.io/cauafsantosdev/retorna-frontend` com a tag completa. O destino `linux/amd64` segue os outros projetos e requer confirmação da VPS viva.
+- O deploy pelo workflow é opcional e usa o environment `production` com SSH estrito. A estação aprovada pode enviar a release pelo mesmo script quando o runner não tiver acesso. O pacote que chega à VPS contém o Compose e comandos da revisão, sem configuração privada ou checkout do repositório.
+- O [Compose de produção](../compose.prod.yaml) declara somente frontend e backend. Usa imagens SHA, health checks das imagens, limites iniciais de 0,5 vCPU e 512 MiB por serviço, um processo Uvicorn e as redes externas `vps-edge` e `vps-data`. Caddy é o ponto de entrada público. A migração roda uma vez em container efêmero com a imagem nova.
+- A [sequência de implantação](DEPLOYMENT.md) inclui backup dedicado, configuração privada em `.env.prod`, release ativa e anterior em `.release.env`, lock de operações, seed explícito, smoke HTTPS/R2 e monitoramento. O rollback confere o head Alembic antes de trocar as imagens. Recuperação de banco e objetos ocorre em janela manual com backup validado.
 
 ## 8. Contingência da apresentação
 
-Manter imagens e dependências Docker locais previamente construídas/puxadas, seed demonstrativo com datas relativas, storage local e `make up`/`make seed` funcionando sem internet após a preparação. Fazer teste real no notebook com rede desligada; se precisar demonstrar pelo celular, rede local autorizada/hotspot e configuração de base URL acessível, sem publicar na internet nem alterar firewall desnecessariamente. Levar vídeo ou screenshots do fluxo central como último recurso. Validar também desktop e celular na VPS antes da apresentação.
+Prepare imagens e dependências com `make demo-build`. Use `make demo-up` sem rede e `make reset-demo` para refazer a pilha demonstrativa local. Confira no navegador do notebook e leve capturas ou vídeo como contingência. Na VPS, valide também desktop e celular antes da apresentação.
 
-## 9. Dados a preencher pelo responsável (não bloquear etapas P01–P09)
+## 9. Configurações a confirmar antes da primeira publicação
 
-- URL do repositório GitHub e namespace GHCR: `PENDENTE`.
-- Hostname público do protótipo e DNS: `PENDENTE` (usar subdomínio disponível, não presumir `retornaapp.com.br`).
-- Caminho real de deploy, nome/alias do Postgres e redes confirmadas: `PENDENTE` (proposta `/opt/apps/retorna`, `vps-edge`, `vps-data`).
-- Bucket e endpoint R2, credenciais limitadas: preencher só no `.env.prod`.
-- Acesso SSH/Tailscale/runner, secret de deploy e conta demo: configurar manualmente/confirmar com usuário.
+- Repositório privado `cauafsantosdev/retorna` e branch `main` conferidos no GitHub. Confirme as permissões de publicação e leitura dos pacotes GHCR.
+- Confirme hostname, DNS e IPs usados, arquitetura da VPS, porta e alias vivos do PostgreSQL, projeto `vps-infra` e redes compartilhadas. Os repositórios de referência usam `postgres:5432`, `vps-edge` e `vps-data`.
+- Provisione role e banco `retorna`, bucket privado e credenciais por bucket, arquivo `.env.prod`, credencial de leitura GHCR e três senhas da demo.
+- Confirme o acesso autorizado da estação. Se optar pelo workflow SSH, configure environment, secrets, variável de origem pública e acesso do runner. Confirme monitoramento, destino e retenção dos backups.

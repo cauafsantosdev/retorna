@@ -1,0 +1,30 @@
+<HOSTNAME> {
+	log {
+		output discard
+	}
+
+	@portal path /acompanhar /acompanhar/* /api/v1/portal /api/v1/portal/*
+	header @portal {
+		>Cache-Control "private, no-store"
+		>Referrer-Policy "no-referrer"
+		>X-Robots-Tag "noindex, nofollow, noarchive"
+	}
+
+	@api path /api/v1 /api/v1/*
+	handle @api {
+		reverse_proxy retorna-backend:8000
+	}
+	handle {
+		reverse_proxy retorna-frontend:3000
+	}
+
+	handle_errors {
+		header @portal {
+			Cache-Control "private, no-store"
+			Referrer-Policy "no-referrer"
+			X-Robots-Tag "noindex, nofollow, noarchive"
+		}
+		respond @portal "Acompanhamento temporariamente indisponível." {err.status_code}
+		respond "{err.status_text}" {err.status_code}
+	}
+}

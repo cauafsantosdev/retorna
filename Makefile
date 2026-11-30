@@ -1,7 +1,9 @@
 COMPOSE := docker compose
 CHECK := $(COMPOSE) run --rm --no-deps --build -T
 
-.PHONY: up down build migrate health lint test typecheck e2e seed demo-build demo-up reset-demo
+.PHONY: up down build migrate health lint test typecheck e2e seed demo-build demo-up reset-demo deploy rollback health-prod
+
+DEPLOY_SCRIPT := $(dir $(lastword $(MAKEFILE_LIST)))scripts/deploy.sh
 
 up:
 	$(COMPOSE) up --build --detach --wait frontend
@@ -43,3 +45,12 @@ demo-up:
 
 reset-demo:
 	sh scripts/demo.sh reset
+
+deploy:
+	bash "$(DEPLOY_SCRIPT)" deploy "$(IMAGE_TAG)"
+
+rollback:
+	bash "$(DEPLOY_SCRIPT)" rollback
+
+health-prod:
+	bash "$(DEPLOY_SCRIPT)" health

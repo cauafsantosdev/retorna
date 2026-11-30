@@ -27,4 +27,5 @@ ENV NODE_ENV=production HOSTNAME=0.0.0.0 PORT=3000
 COPY --chown=node:node --from=build /app/.next/standalone ./
 COPY --chown=node:node --from=build /app/.next/static ./.next/static
 USER node
+HEALTHCHECK --interval=5s --timeout=4s --retries=12 CMD ["node", "-e", "fetch('http://127.0.0.1:3000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
 CMD ["node", "server.js"]

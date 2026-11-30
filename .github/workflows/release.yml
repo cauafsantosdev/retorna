@@ -1,0 +1,122 @@
+name: Production release
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy to the VPS after publishing the verified SHA
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: retorna-production-release
+  cancel-in-progress: false
+
+jobs:
+  verify-ci:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require main and successful CI for the exact SHA
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REPOSITORY" = cauafsantosdev/retorna
+          test "$GITHUB_REF" = refs/heads/main
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+          successful_runs="$(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=100" \
+            --jq '[.workflow_runs[] | select(.head_branch == "main" and (.event == "push" or .event == "workflow_dispatch"))] | length')"
+          test "$successful_runs" -gt 0
+
+  publish:
+    needs: verify-ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Authenticate to GHCR
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+      - name: Build and publish immutable images
+        run: |
+          manifest_error="$(mktemp)"
+          trap 'rm -f "$manifest_error"' EXIT
+          source="https://github.com/$GITHUB_REPOSITORY"
+          for service in backend frontend; do
+            image="ghcr.io/cauafsantosdev/retorna-$service:$GITHUB_SHA"
+            if docker manifest inspect "$image" >/dev/null 2>"$manifest_error"; then
+              docker pull "$image"
+              test "$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}')" = "$GITHUB_SHA"
+              test "$(docker image inspect "$image" --format '{{ index .Config.Labels "org.opencontainers.image.source" }}')" = "$source"
+              printf 'Reused published image %s\n' "$image"
+              continue
+            fi
+            if ! grep -Eqi 'manifest unknown|no such manifest|manifest_unknown' "$manifest_error"; then
+              echo 'Could not verify whether the SHA tag already exists.' >&2
+              exit 1
+            fi
+
+            build_args=()
+            if [[ "$service" == frontend ]]; then
+              build_args+=(--build-arg INTERNAL_API_URL=http://retorna-backend:8000)
+            fi
+            docker build --platform linux/amd64 --target runtime "${build_args[@]}" \
+              --label "org.opencontainers.image.source=$source" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+              --tag "$image" "$service"
+            docker push "$image"
+          done
+      - name: Remove registry credentials
+        if: always()
+        run: docker logout ghcr.io
+
+  deploy:
+    if: ${{ inputs.deploy }}
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Configure strict SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.PROD_SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.PROD_SSH_KNOWN_HOSTS }}
+        run: |
+          test -n "$SSH_PRIVATE_KEY"
+          test -n "$SSH_KNOWN_HOSTS"
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/retorna-deploy"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$RUNNER_TEMP/retorna-known-hosts"
+      - name: Deploy the published SHA
+        env:
+          PROD_SSH_HOST: ${{ secrets.PROD_SSH_HOST }}
+          PROD_SSH_PORT: ${{ secrets.PROD_SSH_PORT }}
+          PROD_SSH_USER: ${{ secrets.PROD_SSH_USER }}
+        run: |
+          export PROD_SSH_KEY_FILE="$RUNNER_TEMP/retorna-deploy"
+          export PROD_SSH_KNOWN_HOSTS_FILE="$RUNNER_TEMP/retorna-known-hosts"
+          bash scripts/ship-release.sh "$GITHUB_SHA"
+      - name: Verify public HTTPS health
+        env:
+          PROD_APP_URL: ${{ vars.PROD_APP_URL }}
+        run: bash scripts/public-health.sh "$PROD_APP_URL"
+      - name: Remove deployment credentials
+        if: always()
+        run: rm -f "$RUNNER_TEMP/retorna-deploy" "$RUNNER_TEMP/retorna-known-hosts"

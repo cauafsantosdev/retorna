@@ -2,6 +2,10 @@
 
 Protótipo acadêmico de gestão de serviços e manutenções recorrentes. A área da empresa reúne clientes, equipamentos, orçamentos, ordens de serviço com fluxos configuráveis, checklists, evidências, agenda de retornos e indicadores operacionais. O cliente pode acompanhar a OS e decidir sobre o orçamento pelo portal.
 
+## Implantação na VPS
+
+O [guia de implantação](docs/DEPLOYMENT.md) cobre a publicação por SHA no GHCR, provisionamento na VPS, seed explícito, verificação HTTPS, backups e rollback. O Docker CI roda em PRs e em `main`. A publicação é iniciada manualmente após o CI do mesmo SHA. A implantação usa o Caddy, as redes e o PostgreSQL compartilhados e um bucket privado R2 dedicado.
+
 ## Executar localmente
 
 Use Git, Make, Docker Engine e Docker Compose 2.24.4 ou posterior, com suporte a `up --wait`, `run --build` e `!reset`. O primeiro build requer internet para baixar imagens e dependências. Python, Node, uv, pnpm e navegadores de teste rodam em containers.
@@ -23,7 +27,7 @@ No `make seed`, escolha e confirme uma senha inicial de 12 a 128 caracteres no t
 
 O seed acrescenta clientes, equipamentos, catálogo, três modelos de fluxo, checklist, OS nos diferentes estados, evidências sintéticas, atendimentos de meses anteriores e retornos com datas relativas ao primeiro provisionamento. Ao rodar novamente, as credenciais existentes, datas, edições, arquivamentos e autorizações de compartilhamento são preservados. O terminal informa o número da OS **Circuito Sul Bancada Demo**. Ela já tem orçamento enviado, checklist parcialmente preenchido e duas evidências fictícias, uma autorizada para o portal e outra privada. Gere o link pela interface quando for apresentar.
 
-Para automação, em um container com o esquema migrado, `python -m app.auth.seed --password-stdin` lê uma senha local pela entrada padrão. `--passwords-stdin` lê três linhas, na ordem administrador, atendente e técnico. Forneça os valores de uma fonte local protegida. Em produção, execute explicitamente `docker exec -it <container-backend> python -m app.auth.seed --allow-production` após migrar o banco. O comando pede três senhas distintas, é aditivo e usa o armazenamento configurado.
+Para automação, em um container com o esquema migrado, `python -m app.auth.seed --password-stdin` lê uma senha local pela entrada padrão. `--passwords-stdin` lê três linhas, na ordem administrador, atendente e técnico. Forneça os valores de uma fonte local protegida. O [seed de produção](docs/DEPLOYMENT.md#12-executar-o-seed-demonstrativo) exige execução explícita, três senhas distintas e o R2 configurado.
 
 O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.env.example` para `.env`, ajuste `FRONTEND_PORT` e execute `make up` novamente. Se usar outro hostname, ajuste `APP_BASE_URL` para a origem exata do navegador, incluindo a porta quando aplicável. As opções `POSTGRES_*` inicializam um volume novo. Alterar esses valores depois exige alinhar o usuário, o banco e a credencial existentes. Use apenas dados fictícios.
 
@@ -44,6 +48,8 @@ O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.e
 | `make build` | Constrói as imagens executáveis da API e do Next em modo standalone, usando os lockfiles. |
 | `make e2e` | Sobe uma pilha isolada sem portas publicadas, gera uma credencial temporária e valida o fluxo em Chromium em seis dimensões, de 360 a 1920 px. |
 | `make down` | Encerra os serviços locais, inclusive o banco temporário de testes. Os volumes de desenvolvimento persistem. |
+| `make deploy IMAGE_TAG=<SHA>` | Aplica na VPS uma release já publicada, com configuração privada, backup, migração e health checks. |
+| `make health-prod` / `make rollback` | Conferem a release ativa ou voltam à anterior quando a revisão do banco é compatível. Use a partir do diretório da aplicação, com o Makefile do pacote da release. |
 
 ## Roteiro de apresentação em 3–4 minutos
 
@@ -133,7 +139,7 @@ Para repetir a limpeza de remoções ou descartar uploads interrompidos há mais
 - Configure `APP_BASE_URL` com a origem exata usada pelo navegador e `PUBLIC_TOKEN_TTL_DAYS` entre 1 e 365. O padrão é 30 dias para novos links. Para testar no celular em rede local autorizada, use uma origem acessível ao aparelho e o proxy local correspondente. O atalho de cópia usa a área de transferência quando o navegador permite e seleciona o link para cópia manual nos demais contextos.
 - A gestão usa `GET`, `POST` e `DELETE /api/v1/orders/{id}/portal-link`. O `GET` informa apenas a validade. O `POST` devolve o novo link na emissão e aceita `{"rotate":true}` para substituir o atual. As mutações autenticadas exigem origem confiável e o token CSRF da sessão.
 - A API pública usa `GET /api/v1/portal`, `POST /api/v1/portal/decision` e `GET /api/v1/portal/attachments/{reference}/content`, com a credencial em `Authorization: Bearer`. O POST exige a origem configurada e um corpo com `number`, `version` e `status` (`approved` ou `rejected`). Repetir o mesmo resultado da mesma versão do portal conserva o instante original enquanto o link estiver válido e a versão vinculada. Uma decisão conflitante ou de versão antiga é rejeitada. A validade do orçamento usa a data civil de São Paulo. As cotas locais por processo limitam consultas, decisões e gestão de links.
-- Página, API pública e evidências usam `no-store`, `no-referrer` e `noindex`. Preserve a proteção de URLs e cabeçalhos nos logs do proxy e do aplicativo. [Configuração do Caddy](docs/INFRASTRUCTURE.md#6-caddy-fragmento-ilustrativo-revisar-antes-de-aplicar)
+- Página, API pública e evidências usam `no-store`, `no-referrer` e `noindex`. Preserve a proteção de URLs e cabeçalhos nos logs do proxy e do aplicativo. [Configuração do Caddy](docs/DEPLOYMENT.md#8-preparar-e-validar-o-caddy)
 
 ## Agenda, indicadores e simulações
 

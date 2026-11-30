@@ -1,0 +1,60 @@
+name: retorna-production
+
+x-runtime: &runtime
+  restart: unless-stopped
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  cpus: "0.50"
+  mem_limit: 512m
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "2"
+
+services:
+  retorna-backend:
+    <<: *runtime
+    image: ghcr.io/${GHCR_NAMESPACE:?Defina GHCR_NAMESPACE}/retorna-backend:${IMAGE_TAG:?Informe o SHA completo}
+    environment:
+      APP_ENV: production
+      APP_BASE_URL: ${APP_BASE_URL:?Defina a origem pública HTTPS}
+      DATABASE_URL: ${DATABASE_URL:?Defina a DSN exclusiva}
+      SESSION_COOKIE_SECURE: "true"
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      PUBLIC_TOKEN_TTL_DAYS: ${PUBLIC_TOKEN_TTL_DAYS:-30}
+      STORAGE_BACKEND: s3
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:?Defina o endpoint HTTPS do R2}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_BUCKET: ${S3_BUCKET:?Defina o bucket privado}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Defina a chave do bucket}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Defina o segredo do bucket}
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-10485760}
+      MAX_ATTACHMENTS_PER_ORDER: ${MAX_ATTACHMENTS_PER_ORDER:-20}
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    networks: [edge, data]
+
+  retorna-frontend:
+    <<: *runtime
+    image: ghcr.io/${GHCR_NAMESPACE:?Defina GHCR_NAMESPACE}/retorna-frontend:${IMAGE_TAG:?Informe o SHA completo}
+    environment:
+      INTERNAL_API_URL: http://retorna-backend:8000
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+      - /app/.next/cache:size=64m,uid=1000,gid=1000,mode=0700
+    depends_on:
+      retorna-backend:
+        condition: service_healthy
+    networks: [edge]
+
+networks:
+  edge:
+    external: true
+    name: ${EDGE_NETWORK:-vps-edge}
+  data:
+    external: true
+    name: ${DATA_NETWORK:-vps-data}
