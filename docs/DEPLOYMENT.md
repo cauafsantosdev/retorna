@@ -1,6 +1,6 @@
 # Guia de implantação do Retorna na VPS
 
-O Retorna está preparado para implantação. A publicação das imagens, a configuração na VPS e a verificação pública exigem execução autorizada. Use o terminal Bash nos blocos de comandos. Valores solicitados com `read` vêm da sua infraestrutura. Os caminhos da aplicação e da infraestrutura são `/opt/apps/retorna` e `/opt/vps-infra`.
+Este guia descreve como preparar, publicar, verificar e recuperar a implantação demonstrativa do Retorna. A publicação de novas imagens e as operações na VPS exigem execução autorizada. Use o terminal Bash nos blocos de comandos. Valores solicitados com `read` vêm da sua infraestrutura. Os caminhos da aplicação e da infraestrutura são `/opt/apps/retorna` e `/opt/vps-infra`.
 
 A release guarda o SHA ativo e o anterior em `.release.env` e mantém o Compose de cada SHA em `releases/`. O banco, Caddy e monitoramento pertencem à infraestrutura compartilhada. O Retorna usa os serviços `retorna-backend` e `retorna-frontend` como nomes DNS em `vps-edge`. Somente a API usa `vps-data` e as credenciais do R2. Aplique as etapas abaixo em ordem.
 
@@ -15,13 +15,13 @@ git remote get-url origin
 git status --short --branch
 ```
 
-Confirme o repositório privado, a branch `main` e o acesso de escrita do operador. Habilite GitHub Actions e permita `actions/checkout`. Mantenha o padrão do `GITHUB_TOKEN` com acesso de leitura. O job de publicação solicita `packages: write` e o job que consulta o CI solicita `actions: read`. Preserve a visibilidade privada dos pacotes `retorna-backend` e `retorna-frontend`. Se já existirem, habilite **Manage Actions access** para o repositório com permissão de escrita no pacote. Proteja a `main` e, quando disponível após a primeira execução, exija a verificação `validate` do Docker CI.
+Confirme o repositório `cauafsantosdev/retorna`, a branch `main` e o acesso de escrita do operador. Habilite GitHub Actions e permita `actions/checkout`. Mantenha o padrão do `GITHUB_TOKEN` com acesso de leitura. O job de publicação solicita `packages: write` e o job que consulta o CI solicita `actions: read`. Preserve a visibilidade privada dos pacotes `retorna-backend` e `retorna-frontend`. Se já existirem, habilite **Manage Actions access** para o repositório com permissão de escrita no pacote. Proteja a `main` e, quando disponível após a primeira execução, exija a verificação `validate` do Docker CI.
 
 **Verifique** — é possível acessar as configurações, abrir a aba **Actions** e ver que a branch padrão continua `main`. [Permissões de pacotes no GitHub Actions](https://docs.github.com/en/packages/managing-github-packages-using-github-actions-workflows/publishing-and-installing-a-package-with-github-actions)
 
 ## 2. Configurar secrets e variables
 
-**Onde** — estação e **Settings → Environments**. Para a primeira publicação e para o deploy manual pela estação, o conjunto de secrets/variables obrigatórias é vazio. Use o job SSH apenas quando um runner do GitHub tiver acesso aprovado ao endereço e à porta SSH existentes. Se o acesso for somente pela estação/Tailscale ou o plano do repositório privado carecer de suporte a environments, mantenha `deploy=false` e siga a etapa 11 pela estação.
+**Onde** — estação e **Settings → Environments**. Para a primeira publicação e para o deploy manual pela estação, o conjunto de secrets/variables obrigatórias é vazio. Use o job SSH apenas quando um runner do GitHub tiver acesso aprovado ao endereço e à porta SSH existentes. Se o acesso for somente pela estação/Tailscale ou o plano do repositório carecer de suporte a environments, mantenha `deploy=false` e siga a etapa 11 pela estação.
 
 Para habilitar o job SSH, crie o environment `production`, limite deploys à branch `main` e configure revisores se a conta oferecer a opção. Use uma chave específica para o Retorna. Autorize somente a chave pública na conta de deploy já aprovada na VPS. No console confiável da OVH, ou com um administrador por um canal já validado, obtenha o fingerprint real da host key, por exemplo `sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` se a VPS usar essa chave.
 
@@ -259,7 +259,7 @@ stat -c '%U %a %n' .env.prod
 
 ## 10. Preparar o pull privado do GHCR
 
-**Onde** — GitHub e VPS como a conta de deploy. Como o repositório é privado, mantenha os pacotes privados. Para pull na VPS, use uma conta com leitura dos dois pacotes e um personal access token clássico com somente `read:packages`, autorizado para SSO se aplicável. A sessão do workflow usa `GITHUB_TOKEN` para publicar.
+**Onde** — GitHub e VPS como a conta de deploy. Mantenha os pacotes de runtime privados. Para pull na VPS, use uma conta com leitura dos dois pacotes e um personal access token clássico com somente `read:packages`, autorizado para SSO se aplicável. A sessão do workflow usa `GITHUB_TOKEN` para publicar.
 
 ```bash
 # VPS
@@ -343,7 +343,7 @@ docker compose --env-file .env.prod --env-file .release.env \
   python -m app.auth.seed --allow-production
 ```
 
-**Verifique** — seed concluído com três perfis sintéticos e número da OS **Circuito Sul Bancada Demo**. O seed grava evidências fictícias no R2. Se falhar, corrija a conectividade ou as credenciais e repita o comando. A rotina é aditiva e preserva senhas já provisionadas. Os logins fictícios estão no [README](../README.md#executar-localmente).
+**Verifique** — seed concluído com três perfis sintéticos e número da OS **Circuito Sul Bancada Demo**. O seed grava evidências fictícias no R2. Se falhar, corrija a conectividade ou as credenciais e repita o comando. A rotina é aditiva e preserva senhas já provisionadas. Os logins fictícios estão no [guia de desenvolvimento](DEVELOPMENT.md#executar-localmente).
 
 ## 13. Validar o sistema publicado
 
@@ -580,4 +580,4 @@ Aponte `.env.prod` para o bucket restaurado, mantenha o nome `retorna` na DSN e 
 - [ ] SHA ativo registrado e landing, login, OS, portal e evidências verificados por HTTPS em desktop e celular.
 - [ ] Seed fictício pronto, senhas individuais acessíveis ao apresentador e links de ensaio revogados.
 - [ ] Alertas, dump recuperável e evidências com cópia independente conferidos.
-- [ ] Na estação, executar `make demo-build` com rede e testar `make demo-up` sem rede. Conferir landing em `http://localhost:3001`, login e fluxo central com arquivos locais. Para reiniciar o ensaio, usar `make reset-demo` conforme o [roteiro de apresentação](../README.md#roteiro-de-apresentação-em-34-minutos).
+- [ ] Na estação, executar `make demo-build` com rede e testar `make demo-up` sem rede. Conferir landing em `http://localhost:3001`, login e fluxo central com arquivos locais. Para reiniciar o ensaio, usar `make reset-demo` conforme o [roteiro de apresentação](DEMO.md#roteiro-de-apresentação-em-34-minutos).

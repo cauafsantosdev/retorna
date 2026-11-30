@@ -7,6 +7,7 @@ Construir um protótipo demonstrativo funcional do Retorna, um SaaS B2B de gest�
 ## Fonte de verdade e escopo
 
 - Leia `docs/SPECIFICATION.md`, `docs/IMPLEMENTATION.md` e `docs/INFRASTRUCTURE.md` antes de trabalhar. As decisões deste pacote consolidam o relatório final revisado (seções 2, 3, 5.4 e 7) e o escopo aprovado para a demonstração.
+- Use o [README](README.md) para a apresentação pública. Registre instruções locais em [Desenvolvimento](docs/DEVELOPMENT.md), contratos em [API](docs/API.md), o roteiro em [Demonstração](docs/DEMO.md) e procedimentos da VPS em [Implantação](docs/DEPLOYMENT.md). Preserve os [prompts individuais](prompts/) como registro do processo.
 - Em caso de conflito, não invente requisitos nem modifique os documentos acadêmicos; explique o conflito e mantenha o escopo demonstrativo. Não represente recursos simulados como serviços reais. Não adicione faturamento acadêmico ou projeções financeiras ao dashboard da empresa demonstrativa.
 - Execute somente a etapa solicitada; preserve entregas anteriores e não faça refatorações amplas sem necessidade. Se houver restrição de tempo ou ambiente, priorize o fluxo central e registre explicitamente os itens pendentes.
 

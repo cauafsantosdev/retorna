@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="635" viewBox="0 0 1060 635" role="img" aria-labelledby="title description">
+  <title id="title">Retorna runtime architecture</title>
+  <desc id="description">Desktop and mobile browsers reach the company workspace and customer tracking portal through Caddy HTTPS on a Docker-based VPS. Caddy routes pages to Next.js and API requests to FastAPI. Next.js also calls FastAPI for server rendering on the edge network. FastAPI connects to shared PostgreSQL through the data network and to a private Cloudflare R2 bucket through its S3 API. In local development, Next.js rewrites API paths to FastAPI, and FastAPI uses local PostgreSQL and a private filesystem volume.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10Z" fill="#9eb9cb"/>
+    </marker>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #edf4fa; }
+      .title { font-size: 24px; font-weight: 700; }
+      .name { font-size: 20px; font-weight: 700; }
+      .body { font-size: 17px; fill: #c8d8e5; }
+      .label { font-size: 15px; fill: #b9cedd; }
+      .boundary { fill: #0f2130; stroke: #416177; stroke-width: 1.5; }
+      .network { fill: none; stroke: #527083; stroke-width: 1.5; stroke-dasharray: 6 5; }
+      .node { fill: #182f43; stroke: #6389a4; stroke-width: 1.5; }
+      .store { fill: #14363d; stroke: #61a6a4; stroke-width: 1.5; }
+      .line { fill: none; stroke: #9eb9cb; stroke-width: 2; marker-end: url(#arrow); }
+    </style>
+  </defs>
+
+  <rect width="1060" height="635" rx="14" fill="#0c1823"/>
+  <text x="32" y="44" class="title">Retorna runtime architecture</text>
+
+  <rect x="319" y="71" width="682" height="449" rx="12" class="boundary"/>
+  <text x="340" y="104" class="name">Public demo · Docker-based VPS</text>
+  <rect x="337" y="117" width="646" height="274" rx="9" class="network"/>
+  <text x="353" y="142" class="label">Docker edge network</text>
+  <rect x="712" y="411" width="271" height="92" rx="9" class="network"/>
+  <text x="726" y="435" class="label">Docker data network</text>
+
+  <rect x="32" y="153" width="220" height="117" rx="9" class="node"/>
+  <text x="142" y="184" text-anchor="middle" class="name">Desktop &amp; mobile</text>
+  <text x="142" y="207" text-anchor="middle" class="body">Browsers</text>
+  <text x="142" y="231" text-anchor="middle" class="label">Company workspace</text>
+  <text x="142" y="251" text-anchor="middle" class="label">Customer tracking portal</text>
+
+  <rect x="363" y="161" width="211" height="77" rx="8" class="node"/>
+  <text x="469" y="193" text-anchor="middle" class="name">Caddy</text>
+  <text x="469" y="217" text-anchor="middle" class="body">HTTPS reverse proxy</text>
+
+  <rect x="363" y="288" width="211" height="77" rx="8" class="node"/>
+  <text x="469" y="319" text-anchor="middle" class="name">Next.js</text>
+  <text x="469" y="344" text-anchor="middle" class="body">Page rendering and UI</text>
+
+  <rect x="737" y="288" width="222" height="77" rx="8" class="node"/>
+  <text x="848" y="319" text-anchor="middle" class="name">FastAPI</text>
+  <text x="848" y="344" text-anchor="middle" class="body">Authorization and rules</text>
+
+  <rect x="737" y="444" width="222" height="46" rx="8" class="store"/>
+  <text x="848" y="473" text-anchor="middle" class="body">PostgreSQL · dedicated DB</text>
+
+  <rect x="737" y="550" width="222" height="57" rx="8" class="store"/>
+  <text x="848" y="575" text-anchor="middle" class="name">Cloudflare R2</text>
+  <text x="848" y="595" text-anchor="middle" class="label">Private bucket</text>
+
+  <path d="M252 200H363" class="line"/>
+  <text x="299" y="187" text-anchor="middle" class="label">HTTPS</text>
+  <path d="M469 238V288" class="line"/>
+  <text x="482" y="266" class="label">Page routes</text>
+  <path d="M574 200H848V288" class="line"/>
+  <text x="711" y="186" text-anchor="middle" class="label">/api/v1/*</text>
+  <path d="M574 326H737" class="line"/>
+  <text x="655" y="313" text-anchor="middle" class="label">Server-side HTTP</text>
+  <path d="M936 365V444" class="line"/>
+  <text x="923" y="407" text-anchor="end" class="label">SQL</text>
+  <path d="M959 326H1028V578H959" class="line"/>
+  <text x="1017" y="541" text-anchor="end" class="label">S3 API over HTTPS</text>
+
+  <rect x="32" y="321" width="250" height="286" rx="12" class="boundary"/>
+  <text x="52" y="355" class="name">Local development</text>
+  <text x="52" y="380" class="body">Docker Compose</text>
+  <text x="52" y="412" class="label">Next.js rewrite → FastAPI</text>
+  <rect x="52" y="435" width="210" height="65" rx="8" class="store"/>
+  <text x="157" y="462" text-anchor="middle" class="name">PostgreSQL</text>
+  <text x="157" y="484" text-anchor="middle" class="label">Persistent database volume</text>
+  <rect x="52" y="519" width="210" height="65" rx="8" class="store"/>
+  <text x="157" y="546" text-anchor="middle" class="name">Local filesystem</text>
+  <text x="157" y="568" text-anchor="middle" class="label">Private evidence volume</text>
+</svg>

@@ -23,12 +23,18 @@ flowchart TD
 ```text
 retorna/
 ├── AGENTS.md
-├── README.md                  # elaborado durante a implementação
+├── README.md                  # apresentação do projeto
 ├── docs/
 │   ├── SPECIFICATION.md
 │   ├── IMPLEMENTATION.md
-│   └── INFRASTRUCTURE.md
-├── prompts/                   # roteiro de implementação, pode ser arquivado depois
+│   ├── INFRASTRUCTURE.md
+│   ├── DEPLOYMENT.md
+│   ├── DEVELOPMENT.md
+│   ├── API.md
+│   ├── DEMO.md
+│   ├── architecture.svg
+│   └── screenshots/
+├── prompts/                   # histórico dos prompts de implementação
 ├── backend/
 │   ├── app/                   # API, domínios, configurações, persistência
 │   ├── alembic/
@@ -110,7 +116,7 @@ Prepare imagens e dependências com `make demo-build`. Use `make demo-up` sem re
 
 ## 9. Configurações a confirmar antes da primeira publicação
 
-- Repositório privado `cauafsantosdev/retorna` e branch `main` conferidos no GitHub. Confirme as permissões de publicação e leitura dos pacotes GHCR.
+- Confirme o repositório `cauafsantosdev/retorna` e a branch `main` no GitHub. Confirme as permissões de publicação e leitura dos pacotes GHCR.
 - Confirme hostname, DNS e IPs usados, arquitetura da VPS, porta e alias vivos do PostgreSQL, projeto `vps-infra` e redes compartilhadas. Os repositórios de referência usam `postgres:5432`, `vps-edge` e `vps-data`.
 - Provisione role e banco `retorna`, bucket privado e credenciais por bucket, arquivo `.env.prod`, credencial de leitura GHCR e três senhas da demo.
 - Confirme o acesso autorizado da estação. Se optar pelo workflow SSH, configure environment, secrets, variável de origem pública e acesso do runner. Confirme monitoramento, destino e retenção dos backups.
