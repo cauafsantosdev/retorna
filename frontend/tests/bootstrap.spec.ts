@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("login fits the viewport and supports keyboard navigation", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/login");
   await expect(page).toHaveURL(/\/login$/);
   await expect(
     page.getByRole("heading", { name: "Acesso da empresa" }),

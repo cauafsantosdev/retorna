@@ -45,7 +45,7 @@ Não cortar personalização de etapas, checklist, evidências, portal/decisão 
 | P05 | Concluída | `:/adiciona checklists e evidencias` | `make lint typecheck test build e2e` em Docker. 36 testes pytest, esquema sem divergência e 20 testes Playwright aprovados. O checklist e a galeria foram exercitados nas seis dimensões. Houve quatro omissões previstas no cenário de cadastros. `make up migrate health down up health` em pilha isolada com volumes preservados. A revisão `0005_evidence` manteve as OS da P04, a API aceitou 10 MiB e rejeitou um byte acima, e o download autenticado manteve o mesmo SHA-256 após recriação. | R2 real a verificar no deploy. O adapter S3 foi exercitado com stub. A entrega de evidências ao cliente pertence à P06. |
 | P06 | Concluída | `:/adiciona acompanhamento e aprovacao` | `make lint typecheck test build e2e` em Docker. 41 testes pytest e 20 testes Playwright aprovados, com quatro omissões previstas no cenário de cadastros. Portal exercitado em 1920 e 390 px. `make up migrate health` em pilha isolada, com quatro HTTP 200 e migração de dados da P05. Caddy 2.10.2 local validado com foto pública, link inválido e falha de upstream. | Conferência do Caddy real, HTTPS e R2 na implantação autorizada. |
 | P07 | Concluída | `:/implementa retornos indicadores e simulacoes` | `make lint typecheck test build up migrate health e2e` em Docker. 47 testes pytest e esquema sem divergência. 20 testes Playwright aprovados e quatro omissões previstas no cenário de cadastros. O fluxo de retorno e simulações passou em 1920 e 390 px. A atualização de `0006_portal` para `0007_recurrence` preservou os registros anteriores em banco isolado. Quatro verificações HTTP 200 e seed repetido com os mesmos quatro retornos. | — |
-| P08 | Pendente | — | — | — |
+| P08 | Concluída | `:/finaliza experiencia responsiva e dados demonstrativos` | `make lint typecheck test build up migrate health` em Docker. 48 testes pytest, esquema sem divergência e quatro respostas HTTP 200. `make e2e` em rede Docker interna com 26 testes aprovados e quatro omissões previstas no cenário separado de cadastros. Fluxo do §7 em 1920 e 390 px. Revisão visual em seis tamanhos. `make demo-build`, `make demo-up` e `make reset-demo` verificados em pilha descartável, com inicialização e reset usando as imagens locais. | — |
 | P09 | Pendente | — | — | — |
 | P10 | Pendente | — | — | — |
 
@@ -108,6 +108,18 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - O seed inclui atendimentos passados e retornos agendados, vencidos e sem valor definido, com datas relativas ao primeiro provisionamento de cada exemplo. `backend/tests/test_recurrence.py` verifica os vínculos, o escopo e as permissões, o limite de inatividade, a concorrência e métricas para valores conhecidos. `frontend/tests/recurrence-flow.ts` continua o cenário do portal após a aprovação e cobre a operação no desktop e em 390 px.
 - A conferência local gerou o OpenAPI das novas rotas e verificou a agenda e o dashboard com dados do seed em 1920 e 360 px. O fluxo no navegador também cobre agendamento manual sem estimativa e cancelamento com confirmação.
 
+### P08 · 29 de novembro de 2026
+
+- A landing em `frontend/app/page.tsx` mostra a proposta, os públicos, o ciclo de serviço, Starter a R$ 79/mês, Pro a R$ 149/mês, Enterprise sob consulta e automações e integrações a partir de R$ 49/mês. O CTA abre o login. A foto `frontend/app/bancada.webp` foi gerada com ImageGen e é servida localmente.
+- A marca em `frontend/components/brand.tsx`, o drawer e os atalhos em `frontend/components/workspace-shell.tsx` e `frontend/components/orders/` facilitam navegação e toque. A revisão em `frontend/components/registry/` e `frontend/app/acompanhar/` ajusta filtros, navegação por foco e orçamento no portal. Foram conferidas capturas da landing, painel, clientes, menu, OS, checklist, upload e portal em 1920 × 1080, 1366 × 768, 1280 × 720, 768 × 1024, 390 × 844 e 360 × 800, conforme aplicável. O Playwright verificou foco, rolagem, ausência de overflow e reflow equivalente a 200% no projetor. O celular foi emulado no Chromium.
+- `backend/app/auth/seed.py`, `backend/app/{demo,registry/seed,orders/seed}.py` e o seed de recorrência provisionam os três perfis, dados históricos relativos, uma OS com orçamento enviado e timeline, checklist parcialmente preenchido e evidências públicas e privadas geradas localmente. O teste de seed em `backend/tests/test_demo.py` exercitou retomada após interrupção de escrita no armazenamento, sigilo inicial da evidência pendente e preservação de edições, senhas, estado dos usuários e dados de outra empresa. O esquema segue na revisão `0007_recurrence`.
+- O reset em `scripts/demo.sh` e `compose.demo.yaml` usa o projeto descartável `retorna-demo-local`, acessível somente pelo loopback. O teste recriou os dados da apresentação e preservou uma empresa e um arquivo de controle em um projeto de desenvolvimento independente. Foram conferidos bloqueios por ausência de terminal, confirmação incorreta, ambiente de produção, Docker remoto e colisão com container alheio. A inicialização e o reset foram executados em um namespace sem rede, com imagens preparadas. A CLI de seed também recusou execução implícita e senha compartilhada ou repetida no modo de produção.
+- O README inclui o roteiro de 3–4 minutos em duas janelas, as contas fictícias e o procedimento offline. `frontend/tests/{demo.spec,portal-flow,recurrence-flow}.ts` e `scripts/e2e.sh` exercitam a apresentação com registros persistidos, do cadastro de cliente e equipamento até o retorno e as simulações. As capturas são opcionais e excluem formulários de senha, links e QR Codes em exibição.
+
+Prompt da imagem de bancada usado no ImageGen
+
+> Use case: photorealistic-natural. Editorial hero photograph for Retorna, a Brazilian service and maintenance management site. Wide 4:3 composition: from slightly above, anonymous technician's navy-sleeved forearms and hands using a compact precision screwdriver to service an open generic laptop on a light clean workbench. A few neatly placed hand tools, parts tray, teal workshop cabinets softly out of focus, natural daylight, understated deep navy and petroleum teal palette, realistic textures. Frame out faces and any identity. No logos, lettering, screens with text, paperwork, serial numbers, plates, or watermarks.
+
 ## Checklist de aceite da demo
 
 - [x] Login/logout e perfis com autorização no servidor. Provisionamento seguro da conta demo validado em banco de teste.
@@ -122,6 +134,7 @@ Na conferência da falha real, o PostgreSQL local foi parado. A chamada pelo fro
 - [x] Finalizar, programar próxima manutenção, listar vencidos/inativos, criar novo atendimento a partir de retorno.
 - [x] Dashboard e histórico recalculam a partir de registros e exibem a estimativa das oportunidades em indicador próprio.
 - [x] Simulações fiscal e de mensagens identificadas e persistidas localmente.
-- [ ] Landing com preços corretos e Enterprise sob consulta.
-- [ ] Desktop/mobile/tablet/projetor verificados visualmente; fluxo completo E2E.
-- [ ] Build e health local/produção validados; backup, rollback e demo offline preparados; se não implantado, registrar.
+- [x] Landing com preços corretos e Enterprise sob consulta.
+- [x] Desktop, celular, tablet e projetor verificados visualmente. Fluxo completo E2E.
+- [x] Seed integral, reset local protegido e roteiro offline conferidos. Build e health locais validados.
+- [ ] Build e health em produção, backup e rollback a validar na implantação autorizada.

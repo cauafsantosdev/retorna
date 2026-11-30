@@ -16,7 +16,7 @@ export function RefreshPortal() {
       disabled={pending}
       onClick={() => startTransition(() => router.refresh())}
     >
-      <RefreshCw aria-hidden="true" />
+      <RefreshCw aria-hidden="true" className="size-5 shrink-0" />
       {pending ? "Atualizando…" : "Atualizar acompanhamento"}
     </Button>
   );
@@ -80,7 +80,7 @@ export function DecideQuote({
   return (
     <>
       {quote.can_decide && (
-        <div className="flex flex-wrap gap-3">
+        <div className="grid gap-2 min-[420px]:flex min-[420px]:flex-wrap">
           <Button
             disabled={saving || pending || !!message}
             onClick={() => void decide("approved")}

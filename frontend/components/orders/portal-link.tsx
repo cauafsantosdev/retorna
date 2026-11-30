@@ -109,7 +109,7 @@ export function PortalLink({
 
   return (
     <section className={panel} aria-labelledby="portal-link">
-      <h2 className={heading} id="portal-link">
+      <h2 className={heading} id="portal-link" tabIndex={-1}>
         Acompanhamento do cliente
       </h2>
       {expiry ? (

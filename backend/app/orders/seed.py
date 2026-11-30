@@ -25,7 +25,11 @@ FLOWS = (
         ],
     ),
     ("clima", "Climatização", ["Visita agendada", "Inspeção técnica", "Higienização", "Entrega"]),
-    ("tecnica", "Assistência técnica", ["Entrada", "Análise de bancada", "Reparo", "Retirada"]),
+    (
+        "tecnica",
+        "Assistência técnica",
+        ["Entrada", "Análise de bancada", "Orçamento enviado", "Reparo", "Retirada"],
+    ),
 )
 COLORS = ("#28536b", "#096456", "#82560c", "#694a82")
 

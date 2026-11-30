@@ -71,10 +71,10 @@ export function OperationsList<T extends { id: string }>({
       </header>
       <form
         action={href}
-        className="my-5 flex flex-wrap items-end gap-3 rounded-xl border border-border bg-card p-4"
+        className="my-5 grid gap-3 rounded-xl border border-border bg-card p-4 sm:flex sm:flex-wrap sm:items-end"
       >
         {search && (
-          <label className="grid gap-1 text-sm">
+          <label className="grid min-w-0 gap-1 text-sm">
             Buscar
             <input
               className={controlClass}
@@ -123,8 +123,15 @@ export function OperationsList<T extends { id: string }>({
             value={query.get("equipment_id")!}
           />
         )}
-        <Button type="submit">Aplicar filtros</Button>
-        <Link className={inlineLink} href={href}>
+        <Button type="submit" className="justify-self-start">
+          Aplicar filtros
+        </Button>
+        <Link
+          className={
+            inlineLink + " inline-flex min-h-11 items-center justify-self-start"
+          }
+          href={href}
+        >
           Limpar filtros
         </Link>
       </form>

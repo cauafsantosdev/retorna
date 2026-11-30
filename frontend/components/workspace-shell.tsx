@@ -15,11 +15,11 @@ import {
   Menu,
   Bell,
   CalendarDays,
-  Repeat2,
   Users,
   X,
 } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { ApiError, mutate } from "@/lib/api";
 import { roles, type Session } from "@/lib/auth";
@@ -106,22 +106,27 @@ function Navigation({ session }: { session: Session }) {
     <nav aria-label="Navegação principal" className="grid gap-1">
       {links
         .filter(({ permission }) => session.permissions.includes(permission))
-        .map(({ href, title, icon: Icon }) => (
-          <a
-            href={href}
-            key={href}
-            aria-current={pathname === href ? "page" : undefined}
-            className={cn(
-              "flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
-              pathname === href
-                ? "bg-primary/10 text-primary"
-                : "hover:bg-muted",
-            )}
-          >
-            <Icon aria-hidden="true" className="size-5 shrink-0" />
-            {title}
-          </a>
-        ))}
+        .map(({ href, title, icon: Icon }) => {
+          const current = pathname === href;
+          const inSection =
+            href !== "/configuracoes" && pathname.startsWith(href + "/");
+          return (
+            <a
+              href={href}
+              key={href}
+              aria-current={current ? "page" : undefined}
+              className={cn(
+                "flex min-h-11 items-center gap-3 rounded-lg px-3 text-[0.9375rem] font-medium outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring",
+                current || inSection
+                  ? "bg-[#e4f1ed] font-semibold text-primary"
+                  : "hover:bg-muted",
+              )}
+            >
+              <Icon aria-hidden="true" className="size-5 shrink-0" />
+              {title}
+            </a>
+          );
+        })}
     </nav>
   );
 }
@@ -136,6 +141,15 @@ export function WorkspaceShell({
   const menu = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 64rem)");
+    function closeOnDesktop(event: MediaQueryListEvent) {
+      if (event.matches) menu.current?.close();
+    }
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
 
   async function logout() {
     setError("");
@@ -172,27 +186,26 @@ export function WorkspaceShell({
             onClick={() => menu.current?.showModal()}
             aria-haspopup="dialog"
             aria-label="Abrir menu"
-            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-border focus-visible:outline-ring lg:hidden"
+            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg border border-input outline-offset-2 focus-visible:outline-2 focus-visible:outline-ring lg:hidden"
           >
             <Menu aria-hidden="true" className="size-5" />
           </button>
-          <span className="flex items-center gap-2 text-xl font-bold">
-            <Repeat2
-              aria-hidden="true"
-              className="size-8 rounded-lg bg-primary p-1.5 text-white"
-            />{" "}
-            Retorna
-          </span>
+          <Brand href="/dashboard" />
         </div>
-        <Button
-          variant="outline"
-          onClick={logout}
-          disabled={busy}
-          className="my-2 shrink-0"
-        >
-          <LogOut aria-hidden="true" className="size-4" />{" "}
-          {busy ? "Saindo…" : "Sair"}
-        </Button>
+        <div className="flex items-center gap-5">
+          <p className="hidden text-sm font-medium text-muted-foreground sm:block">
+            {roles[session.role]}
+          </p>
+          <Button
+            variant="outline"
+            onClick={logout}
+            disabled={busy}
+            className="my-2 shrink-0"
+          >
+            <LogOut aria-hidden="true" className="size-4" />
+            {busy ? "Saindo…" : "Sair"}
+          </Button>
+        </div>
       </header>
       {error && (
         <p
@@ -202,17 +215,22 @@ export function WorkspaceShell({
           {error}
         </p>
       )}
-      <div className="mx-auto grid max-w-[1440px] lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[15rem_minmax(0,1fr)]">
-        <aside className="hidden border-r border-border bg-card p-5 lg:block">
-          <p className="mb-4 px-3 text-sm font-semibold break-words">
-            {session.company_name}
-          </p>
+      <div className="mx-auto grid max-w-[1440px] lg:min-h-[calc(100svh-4rem)] lg:grid-cols-[16rem_minmax(0,1fr)]">
+        <aside className="hidden border-r border-border bg-card px-4 py-5 lg:block">
+          <div className="mb-4 border-b border-border px-3 pb-4">
+            <p className="font-semibold [overflow-wrap:anywhere]">
+              {session.company_name}
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Protótipo demonstrativo
+            </p>
+          </div>
           <Navigation session={session} />
         </aside>
         <main
           id="conteudo"
           tabIndex={-1}
-          className="min-w-0 px-4 py-8 outline-ring sm:px-8 lg:px-12 lg:py-12"
+          className="min-w-0 px-4 py-6 outline-ring [overflow-wrap:anywhere] sm:px-8 lg:px-10 lg:py-10"
         >
           {children}
         </main>
@@ -220,12 +238,15 @@ export function WorkspaceShell({
       <dialog
         ref={menu}
         aria-label="Menu da empresa"
-        className="fixed inset-y-0 left-0 m-0 h-full max-h-none w-72 max-w-[90vw] bg-card p-5 text-foreground shadow-lg backdrop:bg-slate-950/40"
+        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-80 max-w-[90vw] overflow-y-auto overscroll-contain bg-card p-4 text-foreground shadow-lg backdrop:bg-slate-950/50"
       >
-        <div className="mb-5 flex items-center justify-between gap-2">
-          <p className="min-w-0 text-sm font-semibold break-words">
-            {session.company_name}
-          </p>
+        <div className="mb-4 flex items-start justify-between gap-2 border-b border-border pb-4">
+          <div className="min-w-0 pt-1 [overflow-wrap:anywhere]">
+            <p className="font-semibold">{session.company_name}</p>
+            <p className="text-sm text-muted-foreground">
+              {roles[session.role]}
+            </p>
+          </div>
           <Button
             variant="outline"
             className="shrink-0 px-3"
@@ -236,10 +257,10 @@ export function WorkspaceShell({
           </Button>
         </div>
         <Navigation session={session} />
+        <p className="mt-4 px-3 text-sm text-muted-foreground">
+          Protótipo demonstrativo
+        </p>
       </dialog>
-      <footer className="sr-only">
-        Protótipo demonstrativo · {roles[session.role]}
-      </footer>
     </div>
   );
 }

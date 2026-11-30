@@ -13,7 +13,17 @@ make seed
 make health
 ```
 
-No `make seed`, escolha e confirme a senha inicial, de 12 a 128 caracteres. Entre com `admin@oficina-horizonte.example.com` e a senha escolhida na primeira execução. O comando inclui clientes, equipamentos, catálogo, três modelos de fluxo e exemplos de OS aberta, finalizada e cancelada. A OS aberta de diagnóstico de notebook inclui o checklist **Verificações de bancada**. O histórico de atendimentos e a agenda usam datas relativas ao dia em que cada exemplo é criado. Ao repetir o seed, as datas, credenciais, edições e situações de arquivamento existentes são preservadas. Para automação local, o módulo `python -m app.auth.seed --password-stdin` lê a senha por entrada padrão em um container com o esquema migrado. Abra [o Retorna local](http://localhost:3000/login).
+No `make seed`, escolha e confirme uma senha inicial de 12 a 128 caracteres no terminal. A digitação é oculta. A senha vale para as contas locais criadas nessa execução. Abra a landing em [localhost:3000](http://localhost:3000/) e use **Acessar demonstração**.
+
+| Perfil | Login fictício |
+|---|---|
+| Administrador | `admin@oficina-horizonte.example.com` |
+| Atendente | `atendimento@oficina-horizonte.example.com` |
+| Técnico | `tecnico@oficina-horizonte.example.com` |
+
+O seed acrescenta clientes, equipamentos, catálogo, três modelos de fluxo, checklist, OS nos diferentes estados, evidências sintéticas, atendimentos de meses anteriores e retornos com datas relativas ao primeiro provisionamento. Ao rodar novamente, as credenciais existentes, datas, edições, arquivamentos e autorizações de compartilhamento são preservados. O terminal informa o número da OS **Circuito Sul Bancada Demo**. Ela já tem orçamento enviado, checklist parcialmente preenchido e duas evidências fictícias, uma autorizada para o portal e outra privada. Gere o link pela interface quando for apresentar.
+
+Para automação, em um container com o esquema migrado, `python -m app.auth.seed --password-stdin` lê uma senha local pela entrada padrão. `--passwords-stdin` lê três linhas, na ordem administrador, atendente e técnico. Forneça os valores de uma fonte local protegida. Em produção, execute explicitamente `docker exec -it <container-backend> python -m app.auth.seed --allow-production` após migrar o banco. O comando pede três senhas distintas, é aditivo e usa o armazenamento configurado.
 
 O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.env.example` para `.env`, ajuste `FRONTEND_PORT` e execute `make up` novamente. Se usar outro hostname, ajuste `APP_BASE_URL` para a origem exata do navegador, incluindo a porta quando aplicável. As opções `POSTGRES_*` inicializam um volume novo. Alterar esses valores depois exige alinhar o usuário, o banco e a credencial existentes. Use apenas dados fictícios.
 
@@ -23,7 +33,10 @@ O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.e
 |---|---|
 | `make up` | Constrói as imagens locais, inicia os três serviços e aguarda os health checks. Execute novamente após editar o código. |
 | `make migrate` | Aplica as migrações Alembic até a revisão atual no banco de desenvolvimento. |
-| `make seed` | Garante o esquema e provisiona a Oficina Horizonte, seu primeiro administrador e os cadastros fictícios. |
+| `make seed` | Garante o esquema e provisiona os três perfis e os dados fictícios da Oficina Horizonte. |
+| `make demo-build` | Prepara as imagens para a pilha de apresentação descartável. |
+| `make demo-up` | Inicia a pilha de apresentação em `localhost:3001`, migra, executa o seed e verifica a saúde usando as imagens locais. |
+| `make reset-demo` | Recria somente a pilha de apresentação após confirmação no terminal e provisiona a demonstração novamente. |
 | `make health` | Dentro do frontend, verifica sua rota leve, a API pelo DNS do Compose e os dois endpoints da API via rewrite. |
 | `make lint` | Verifica lint e formatação com Ruff, ESLint e Prettier. |
 | `make test` | Sobe PostgreSQL de teste, aplica as migrações, verifica divergências entre metadados e esquema e executa pytest. |
@@ -31,6 +44,21 @@ O Compose funciona com os valores locais padrão. Para trocar a porta, copie `.e
 | `make build` | Constrói as imagens executáveis da API e do Next em modo standalone, usando os lockfiles. |
 | `make e2e` | Sobe uma pilha isolada sem portas publicadas, gera uma credencial temporária e valida o fluxo em Chromium em seis dimensões, de 360 a 1920 px. |
 | `make down` | Encerra os serviços locais, inclusive o banco temporário de testes. Os volumes de desenvolvimento persistem. |
+
+## Roteiro de apresentação em 3–4 minutos
+
+Antes da apresentação, execute `make demo-build` enquanto houver internet. Depois, `make demo-up` inicia a demonstração offline em [localhost:3001](http://localhost:3001/), usando as imagens já preparadas. A pilha `retorna-demo-local` usa banco e arquivos temporários próprios. Parar ou recriar seus containers apaga esses dados temporários. Para ensaiar do zero, execute `make reset-demo` e digite `retorna-demo-local` no terminal quando solicitado. O desenvolvimento continua na porta 3000 com seus volumes persistentes. O reset exige um socket Docker local e os containers identificados como parte da demonstração.
+
+Prepare duas janelas no mesmo navegador. Use a primeira para a empresa e a segunda em modo anônimo, com largura de 390 px, para o cliente. Na OS **Circuito Sul Bancada Demo**, baixe antecipadamente a imagem **Detalhe fictício da ventoinha** para usar como arquivo no upload. Guarde o número da OS informado pelo seed. A ficha **Ateliê Brisa (Fictício)** já tem atendimentos finalizados e retornos para mostrar a agenda e o gráfico, se precisar abreviar.
+
+| Tempo | Demonstração |
+|---|---|
+| 0:00–0:40 | Entre como administrador. No painel, selecione **Últimos 90 dias** e mostre o gráfico. Em **Modelos de fluxo**, abra **Assistência técnica** e mostre ordem, cor e visibilidade das etapas. Use os botões de reordenação no editor e saia sem salvar para preservar o ensaio. |
+| 0:40–1:25 | Em **Ordens de serviço**, busque **Bancada Demo**. Mostre o cliente, o equipamento, o orçamento enviado e o checklist já associado. Em **Acompanhamento do cliente**, gere o link, mostre o QR Code e copie o link para a janela anônima. Como cliente, aprove a versão 1. |
+| 1:25–2:35 | Na janela da empresa, entre como técnico e abra a mesma OS com o dispositivo móvel do navegador. Inicie a execução, marque **Verificar inicialização do equipamento** e salve a verificação. Envie a imagem preparada com a categoria **Depois**. Em **Etapa**, escolha **Reparo**, marque a mudança como pública e registre. Volte ao administrador para autorizar o compartilhamento da nova evidência. Atualize a janela do cliente e mostre a mudança e a imagem. |
+| 2:35–3:45 | Finalize a OS e agende a próxima manutenção para daqui a cinco dias. Abra a agenda, a ficha do retorno e o histórico da OS. Simule o lembrete na ficha e a NFS-e na OS como administrador. No painel, mostre a previsão dos retornos e o faturamento gerencial atualizado. |
+
+Para ensaiar o cadastro integral, crie um cliente e um equipamento fictícios, emita um orçamento para o equipamento e abra uma OS com os modelos de fluxo e checklist da bancada. O Playwright percorre esse caminho até a aprovação, evidência, finalização e recorrência em desktop e em 390 px. Para capturar telas da base sintética em seis tamanhos, use `E2E_SCREENSHOTS=/tmp/retorna-capturas make e2e`. As capturas incluem apenas as telas de apresentação e deixam fora formulários de senha e links ou QR Codes em exibição.
 
 ## Organização e contratos
 
@@ -139,7 +167,7 @@ Todos os caminhos da tabela têm prefixo `/api/v1`. As mutações exigem origem 
 
 | Caminho no localhost | Resultado esperado |
 |---|---|
-| `/` | Abre o login em `/login`. A tecla Tab revela o atalho para a área de acesso. |
+| `/` | Exibe a landing, o ciclo de atendimento e os preços propostos. **Acessar demonstração** abre `/login`. Tab revela o atalho para o conteúdo da landing e, no login, para a área de acesso. |
 | `/dashboard` | Ao entrar como administrador, alterne entre mês atual e últimos 90 dias. Confira a mudança nos valores e os retornos agendados. Recarregue para confirmar que a sessão continua ativa. |
 | `/configuracoes` e `/configuracoes/usuarios` | Como administrador, edite os dados da empresa, cadastre um usuário fictício e altere seu perfil ou situação. No celular, abra o menu para navegar. |
 | `/clientes` e `/equipamentos` | Cadastre um cliente, crie um equipamento vinculado, edite o identificador e recarregue o detalhe. Arquive o equipamento e depois o cliente. Encontre ambos com o filtro **Arquivados**. |

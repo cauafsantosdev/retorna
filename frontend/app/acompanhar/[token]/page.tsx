@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { FileDown } from "lucide-react";
+import { FileDown, Repeat2 } from "lucide-react";
 import { DecideQuote, RefreshPortal } from "@/components/portal/actions";
 import { categories } from "@/lib/evidence";
 import { orderLabels, quoteLabels } from "@/lib/operations";
@@ -60,8 +60,14 @@ export default async function Page({
   return (
     <div className="[overflow-wrap:anywhere]">
       <header className="bg-foreground text-white">
-        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-12">
-          <p className="font-medium text-teal-200">{order.company}</p>
+        <div className="mx-auto max-w-6xl px-4 py-7 sm:px-8 sm:py-8">
+          <p className="mb-3 flex items-center gap-2.5 font-semibold text-teal-100">
+            <Repeat2
+              aria-hidden="true"
+              className="size-9 shrink-0 rounded-[0.65rem] bg-primary p-2 text-white"
+            />
+            {order.company}
+          </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-5xl">
             Acompanhe sua OS
           </h1>
@@ -72,15 +78,23 @@ export default async function Page({
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
-        <div className="mb-5">
+        <div className="mb-5 flex flex-wrap items-center gap-x-5 gap-y-2">
           <RefreshPortal />
+          {quote?.can_decide && (
+            <a
+              href="#quote"
+              className="inline-flex min-h-11 items-center rounded-lg font-semibold text-primary underline underline-offset-4 outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              Ver orçamento
+            </a>
+          )}
         </div>
         <div className="grid items-start gap-5 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
           <section className={panel} aria-labelledby="status">
             <h2 id="status" className={heading}>
               Status do atendimento
             </h2>
-            <p className="text-lg font-semibold text-primary">
+            <p className="justify-self-start rounded-lg bg-[#e4f1ed] px-3 py-2 text-lg font-semibold text-primary">
               {order.status === "open"
                 ? (order.stage ?? "Aguardando atualização")
                 : orderLabels[order.status]}
@@ -116,7 +130,7 @@ export default async function Page({
             className={panel + " lg:col-start-2 lg:row-span-2 lg:row-start-1"}
             aria-labelledby="quote"
           >
-            <h2 id="quote" className={heading}>
+            <h2 id="quote" tabIndex={-1} className={heading}>
               Orçamento
             </h2>
             {!quote ? (

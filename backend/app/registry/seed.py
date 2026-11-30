@@ -34,6 +34,7 @@ DEMO_EQUIPMENT = (
     ("clima", "Ar-condicionado split", "Ar da Serra", "Split 12000", "DEMO-CLIMA-01"),
     ("tecnica", "Notebook", "Circuito Sul", "Bancada 14", "DEMO-TEC-01"),
     ("tecnica", "Impressora", "Linha Norte", "Jato Compacto", "DEMO-TEC-02"),
+    ("tecnica", "Notebook", "Circuito Sul", "Bancada Demo", "DEMO-APRESENTACAO"),
 )
 
 DEMO_ITEMS = (

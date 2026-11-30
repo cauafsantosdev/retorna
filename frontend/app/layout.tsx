@@ -3,7 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Retorna · Acesso da empresa",
+  title: "Retorna · Gestão de serviços",
   description:
     "Protótipo demonstrativo de gestão de serviços e manutenções recorrentes.",
 };

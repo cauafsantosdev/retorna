@@ -2,10 +2,12 @@ import {
   CalendarClock,
   ClipboardList,
   LockKeyhole,
-  Repeat2,
   Wrench,
 } from "lucide-react";
+import { Brand } from "@/components/brand";
 import { LoginForm } from "@/components/login-form";
+
+export const metadata = { title: "Retorna · Acesso da empresa" };
 
 const serviceCycle = [
   { label: "Atendimento", icon: ClipboardList },
@@ -24,13 +26,7 @@ export default function Login() {
       </a>
       <header className="border-b border-border bg-card">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-5 sm:px-9">
-          <span className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Repeat2
-              aria-hidden="true"
-              className="size-9 rounded-xl bg-primary p-1.5 text-white"
-            />
-            Retorna
-          </span>
+          <Brand />
           <span className="text-right text-sm text-muted-foreground">
             Protótipo demonstrativo
           </span>

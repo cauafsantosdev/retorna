@@ -247,6 +247,7 @@ function OperationalNotes({
   return (
     <form
       method="post"
+      aria-labelledby="dados-atendimento"
       className={panel}
       onSubmit={(e) => {
         e.preventDefault();
@@ -264,7 +265,9 @@ function OperationalNotes({
         );
       }}
     >
-      <h2 className={heading}>Dados do atendimento</h2>
+      <h2 id="dados-atendimento" className={heading}>
+        Dados do atendimento
+      </h2>
       <fieldset disabled={!editable} className="grid gap-3 sm:grid-cols-2">
         {Object.entries(notesLabels).map(([name, label]) => (
           <Label key={name} label={label}>
@@ -343,7 +346,9 @@ function TransitionForm({
         );
       }}
     >
-      <h2 className={heading}>Mudança de etapa</h2>
+      <h2 id="mudanca-etapa" tabIndex={-1} className={heading}>
+        Mudança de etapa
+      </h2>
       <Label label="Etapa de destino">
         <select
           required
@@ -367,9 +372,13 @@ function TransitionForm({
       </Label>
       {visible && (
         <>
-          <label>
-            <input type="checkbox" name="visible" /> Permitir exibição desta
-            mudança ao cliente
+          <label className="flex min-h-11 items-center gap-3">
+            <input
+              type="checkbox"
+              name="visible"
+              className="size-5 shrink-0 accent-primary"
+            />{" "}
+            Permitir exibição desta mudança ao cliente
           </label>
           <Label label="Registro público">
             <textarea
@@ -446,6 +455,29 @@ export function OrderPanel({
       <p>
         {orderLabels[order.status]} · {order.service_name}
       </p>
+      <nav aria-label="Seções da OS" className="mt-4 flex flex-wrap gap-2">
+        {portalLink && (
+          <a href="#portal-link" className={linkClass}>
+            Acompanhamento
+          </a>
+        )}
+        {open && order.steps.length > 1 && (
+          <a href="#mudanca-etapa" className={linkClass}>
+            Etapa
+          </a>
+        )}
+        <a href="#checklist-heading" className={linkClass}>
+          Checklist
+        </a>
+        <a href="#evidence-heading" className={linkClass}>
+          Evidências
+        </a>
+        {open && (
+          <a href="#execucao" className={linkClass}>
+            Execução
+          </a>
+        )}
+      </nav>
       <section className={panel}>
         <h2 className={heading}>
           {order.customer_name} · {order.equipment_name}
@@ -544,7 +576,9 @@ export function OrderPanel({
       />
       {open && (
         <section className={panel}>
-          <h2 className={heading}>Execução e encerramento</h2>
+          <h2 id="execucao" tabIndex={-1} className={heading}>
+            Execução e encerramento
+          </h2>
           {!approval && (
             <p>
               A execução e a finalização exigem a aprovação do orçamento

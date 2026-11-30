@@ -99,7 +99,11 @@ export async function exerciseChecklists(
   const evidence = technician.getByRole("region", { name: "Evidências da OS" });
   const upload = evidence.getByRole("button", { name: "Enviar evidência" });
   const picker = evidence.getByLabel("Arquivo da evidência");
-  await picker.setInputFiles({
+  const choosing = technician.waitForEvent("filechooser");
+  await evidence.getByRole("button", { name: "Selecionar arquivo" }).click();
+  await (
+    await choosing
+  ).setFiles({
     name: "invalido.svg",
     mimeType: "image/svg+xml",
     buffer: Buffer.from("<svg/>"),

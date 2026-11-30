@@ -34,83 +34,95 @@ export async function exercisePortal(
     await admin.request.get("/api/v1/auth/session"),
   );
   const headers = { Origin: origin, "X-CSRF-Token": session.csrf_token };
-  const equipment = (
-    await json<{ items: { id: string; customer: { id: string } }[] }>(
-      await admin.request.get("/api/v1/equipment?q=DEMO-TEC-01"),
-    )
-  ).items[0];
-  const service = (
-    await json<{ items: { id: string }[] }>(
-      await admin.request.get(
-        "/api/v1/catalog?q=Diagn%C3%B3stico%20de%20notebook",
-      ),
-    )
-  ).items[0];
-  const flow = await json<{ id: string }>(
-    await admin.request.post("/api/v1/workflows", {
-      headers,
-      data: {
-        name: "Fluxo do portal " + (mobile ? "celular" : "desktop"),
-        steps: [
-          { name: "Recebido no balcão", color: "#08645a", public: true },
-          { name: "Em conferência", color: "#08645a", public: true },
-          { name: "Etapa sigilosa de ensaio", color: "#08645a", public: false },
-        ],
-      },
-    }),
-    201,
-  );
-  const checklist = (
-    await json<{ id: string; name: string }[]>(
-      await admin.request.get(
-        `/api/v1/checklist-templates?service_id=${service.id}`,
-      ),
-    )
-  ).find(({ name }) => name === "Verificações de bancada");
-  if (!checklist)
-    throw new Error("O seed deve incluir o checklist de bancada.");
-  const equipmentLink = {
-    customer_id: equipment.customer.id,
-    equipment_id: equipment.id,
-  };
-  const quote = await json<{ id: string }>(
-    await admin.request.post("/api/v1/quotes", {
-      headers,
-      data: {
-        ...equipmentLink,
-        items: [
-          {
-            catalog_id: service.id,
-            quantity: "1",
-            description: "Diagnóstico de ensaio",
-          },
-        ],
-      },
-    }),
-    201,
-  );
-  const createOrder = (quoteId?: string) =>
-    admin.request.post("/api/v1/orders", {
-      headers,
-      data: {
-        ...equipmentLink,
-        service_id: service.id,
-        workflow_id: flow.id,
-        quote_id: quoteId ?? null,
-        without_quote: !quoteId,
-        checklist_template_id: quoteId ? checklist.id : null,
-        diagnosis: "Diagnóstico interno de ensaio",
-        internal_note: "Nota interna de ensaio",
-        wait_reason: "Motivo de espera interno",
-        public_note: "Aviso de atendimento",
-        instructions: "Retire no balcão principal.",
-      },
-    });
+  const device = mobile ? "celular" : "desktop";
+  const flowName = `Fluxo do portal ${device}`;
+  await admin.goto("/configuracoes/fluxos");
+  await admin.getByRole("button", { name: "Criar fluxo" }).click();
+  await admin.getByLabel("Nome do fluxo").fill(flowName);
+  const stages = [
+    "Recebido no balcão",
+    "Em conferência",
+    "Etapa sigilosa de ensaio",
+  ];
+  for (const [index, name] of stages.entries()) {
+    if (index > 0)
+      await admin.getByRole("button", { name: "Adicionar etapa" }).click();
+    await admin.getByLabel(`Etapa ${index + 1}`, { exact: true }).fill(name);
+    await admin
+      .getByRole("checkbox", { name: "Visível ao cliente" })
+      .nth(index)
+      .setChecked(index < 2);
+  }
+  await admin.getByRole("button", { name: "Salvar fluxo" }).click();
+  await expect(admin.getByRole("heading", { name: flowName })).toBeVisible();
+
+  const customerName = `Cliente fictício do portal ${device}`;
+  await admin.goto("/clientes/novo");
+  await admin.getByLabel("Nome", { exact: true }).fill(customerName);
+  await admin.getByRole("button", { name: "Salvar cadastro" }).click();
+  await expect(
+    admin.getByRole("heading", { name: customerName }),
+  ).toBeVisible();
+  const customerPath = new URL(admin.url()).pathname;
+  const customerId = customerPath.split("/").at(-1);
+  await admin.getByRole("link", { name: "Novo equipamento" }).click();
+  await admin.getByLabel("Categoria", { exact: true }).fill("Notebook");
+  await admin.getByLabel("Marca", { exact: true }).fill("Circuito Sul");
+  await admin.getByLabel("Modelo", { exact: true }).fill(`Portal ${device}`);
+  await admin.getByRole("button", { name: "Salvar cadastro" }).click();
+  await expect(
+    admin.getByRole("heading", { name: `Circuito Sul Portal ${device}` }),
+  ).toBeVisible();
+  const equipmentPath = new URL(admin.url()).pathname;
+  const equipmentId = equipmentPath.split("/").at(-1)!;
+
+  await admin.goto("/orcamentos/novo");
+  await admin.getByLabel("Cliente e equipamento").selectOption(equipmentId);
+  await admin
+    .getByLabel("Item do catálogo")
+    .selectOption({ label: "Diagnóstico de notebook · Serviço" });
+  await admin.getByLabel("Descrição do item").fill("Diagnóstico de ensaio");
+  await admin.getByRole("button", { name: "Salvar rascunho" }).click();
+  const openOrder = admin.getByRole("link", {
+    name: "Abrir OS com este orçamento",
+  });
+  await expect(openOrder).toBeVisible();
+  const quote = { id: new URL(admin.url()).pathname.split("/").at(-1)! };
+  await openOrder.click();
+  const [workflowId] = await admin
+    .getByLabel("Modelo de fluxo")
+    .selectOption({ label: flowName });
+  const [serviceId] = await admin
+    .getByLabel("Serviço", { exact: true })
+    .selectOption({ label: "Diagnóstico de notebook" });
+  await admin
+    .getByLabel("Modelo de checklist")
+    .selectOption({ label: "Verificações de bancada" });
+  await admin.getByRole("button", { name: "Abrir ordem de serviço" }).click();
+  await expect(admin.getByRole("heading", { name: /Ordem OS-/ })).toBeVisible();
+  const orderPage = new URL(admin.url()).pathname;
   const order = await json<{ id: string; number: number }>(
-    await createOrder(quote.id),
-    201,
+    await admin.request.get(
+      "/api/v1" + orderPage.replace("/ordens", "/orders"),
+    ),
   );
-  const orderPage = `/ordens/${order.id}`;
+  const notes = admin.getByRole("form", { name: "Dados do atendimento" });
+  await notes
+    .getByLabel("Diagnóstico", { exact: true })
+    .fill("Diagnóstico interno de ensaio");
+  await notes.getByLabel("Observação interna").fill("Nota interna de ensaio");
+  await notes
+    .getByLabel("Motivo de espera", { exact: true })
+    .fill("Motivo de espera interno");
+  await notes.getByLabel("Observação pública").fill("Aviso de atendimento");
+  await notes
+    .getByLabel("Instruções públicas de retirada ou entrega")
+    .fill("Retire no balcão principal.");
+  await notes
+    .getByRole("button", { name: "Salvar dados do atendimento" })
+    .click();
+  await expect(admin.getByText("Dados técnicos atualizados")).toBeVisible();
+
   const linkApi = `/api/v1/orders/${order.id}/portal-link`;
 
   const viewer = await browser.newContext({
@@ -225,6 +237,15 @@ export async function exercisePortal(
       admin.getByText(/Decisão registrada pelo portal em/),
     ).toBeVisible();
     await expect(admin.getByText("Rejeitado · Versão 1")).toBeVisible();
+    await technician
+      .getByRole("button", { name: "Atualizar situação do orçamento" })
+      .click();
+    await expect(
+      technician.getByText("Orçamento rejeitado", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      technician.getByRole("button", { name: "Iniciar execução" }),
+    ).toBeDisabled();
 
     admin.once("dialog", (dialog) => dialog.accept());
     await admin.getByRole("button", { name: "Criar revisão" }).click();
@@ -242,6 +263,29 @@ export async function exercisePortal(
     await expect(begin).toBeEnabled();
     await begin.click();
     await expect(technician.getByText(/Execução iniciada em/)).toBeVisible();
+    const finish = technician.getByRole("button", { name: "Finalizar OS" });
+    await expect(finish).toBeDisabled();
+    const checklist = technician.getByRole("region", {
+      name: "Checklist técnico",
+    });
+    for (const item of await checklist.getByRole("listitem").all()) {
+      if (await item.getByText("Obrigatório", { exact: true }).isVisible()) {
+        await item.getByRole("checkbox").check();
+        await item.getByRole("button", { name: /Salvar/ }).click();
+      }
+    }
+    await expect(finish).toBeEnabled();
+    const record = technician.getByRole("region", { name: "Evidências da OS" });
+    const file = await photo(technician);
+    for (const caption of [
+      "Foto pública de ensaio",
+      "Foto privada de ensaio",
+    ]) {
+      await record.getByLabel("Arquivo da evidência").setInputFiles(file);
+      await record.getByLabel("Legenda (opcional)").fill(caption);
+      await record.getByRole("button", { name: "Enviar evidência" }).click();
+      await expect(record.getByText(caption, { exact: true })).toBeVisible();
+    }
     await technician.getByLabel("Etapa de destino").selectOption("1");
     await technician
       .getByLabel("Permitir exibição desta mudança ao cliente")
@@ -255,17 +299,6 @@ export async function exercisePortal(
     await technician
       .getByRole("button", { name: "Registrar mudança de etapa" })
       .click();
-    const record = technician.getByRole("region", { name: "Evidências da OS" });
-    const file = await photo(technician);
-    for (const caption of [
-      "Foto pública de ensaio",
-      "Foto privada de ensaio",
-    ]) {
-      await record.getByLabel("Arquivo da evidência").setInputFiles(file);
-      await record.getByLabel("Legenda (opcional)").fill(caption);
-      await record.getByRole("button", { name: "Enviar evidência" }).click();
-      await expect(record.getByText(caption, { exact: true })).toBeVisible();
-    }
     await admin.goto(orderPage);
     const card = admin
       .getByRole("listitem")
@@ -298,7 +331,19 @@ export async function exercisePortal(
     expect(externalRequests).toBe(0);
     const imagePath = new URL(resource.url()).pathname;
 
-    const other = await json<{ id: string }>(await createOrder(), 201);
+    const other = await json<{ id: string }>(
+      await admin.request.post("/api/v1/orders", {
+        headers,
+        data: {
+          customer_id: customerId,
+          equipment_id: equipmentId,
+          service_id: serviceId,
+          workflow_id: workflowId,
+          without_quote: true,
+        },
+      }),
+      201,
+    );
     const otherLink = await json<{ url: string }>(
       await admin.request.post(`/api/v1/orders/${other.id}/portal-link`, {
         headers,
@@ -350,5 +395,5 @@ export async function exercisePortal(
   } finally {
     await viewer.close();
   }
-  return { ...order, workflowId: flow.id };
+  return { ...order, workflowId, customerPath, equipmentPath };
 }

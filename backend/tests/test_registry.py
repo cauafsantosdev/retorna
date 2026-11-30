@@ -314,7 +314,7 @@ def test_seed_keeps_changes_and_relationships(registry: RegistryFixture) -> None
                 .select_from(Equipment)
                 .where(Equipment.company_id == company_id)
             )
-            == 4
+            == 5
         )
         assert (
             db.scalar(

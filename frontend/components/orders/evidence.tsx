@@ -39,6 +39,7 @@ export function Evidences({
   const [error, setError] = useState("");
   const [field, setField] = useState("");
   const [success, setSuccess] = useState("");
+  const picker = useRef<HTMLInputElement>(null);
   const camera = useRef<HTMLInputElement>(null);
 
   function showError(reason: unknown) {
@@ -133,7 +134,7 @@ export function Evidences({
   const full = gallery.active.length >= gallery.max_attachments;
   return (
     <section className={panel} aria-labelledby="evidence-heading">
-      <h2 id="evidence-heading" className={heading}>
+      <h2 id="evidence-heading" tabIndex={-1} className={heading}>
         Evidências da OS
       </h2>
       <p className="text-sm text-muted-foreground">
@@ -150,22 +151,19 @@ export function Evidences({
           onSubmit={upload}
         >
           <fieldset disabled={busy} className="grid min-w-0 gap-3">
-            <Label label="Arquivo da evidência">
-              <input
-                className={input + " min-w-0 text-sm"}
-                type="file"
-                accept={imageTypes + ",application/pdf"}
-                aria-invalid={field === "file"}
-                aria-describedby={
-                  field === "file" ? "evidence-error" : undefined
-                }
-                onChange={(event) => {
-                  const chosen = event.target.files?.[0];
-                  if (chosen) setFile(chosen);
-                  event.target.value = "";
-                }}
-              />
-            </Label>
+            <input
+              type="file"
+              ref={picker}
+              hidden
+              aria-label="Arquivo da evidência"
+              aria-invalid={field === "file"}
+              accept={imageTypes + ",application/pdf"}
+              onChange={(event) => {
+                const chosen = event.target.files?.[0];
+                if (chosen) setFile(chosen);
+                event.target.value = "";
+              }}
+            />
             <input
               type="file"
               ref={camera}
@@ -179,17 +177,31 @@ export function Evidences({
                 event.target.value = "";
               }}
             />
-            <Button
-              type="button"
-              variant="outline"
-              className="justify-self-start"
-              onClick={() => camera.current?.click()}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                aria-describedby={
+                  field === "file"
+                    ? "arquivo-selecionado evidence-error"
+                    : "arquivo-selecionado"
+                }
+                onClick={() => picker.current?.click()}
+              >
+                Selecionar arquivo
+              </Button>
+              <Button variant="outline" onClick={() => camera.current?.click()}>
+                Tirar foto
+              </Button>
+            </div>
+            <p
+              id="arquivo-selecionado"
+              aria-live="polite"
+              className="text-sm break-words text-muted-foreground"
             >
-              Tirar foto
-            </Button>
-            {file && (
-              <p className="break-all text-sm">Selecionado: {file.name}</p>
-            )}
+              {file
+                ? `Selecionado: ${file.name}`
+                : "Nenhum arquivo selecionado."}
+            </p>
             <div className="grid gap-3 sm:grid-cols-2">
               <Label label="Categoria">
                 <select

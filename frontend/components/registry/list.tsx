@@ -24,7 +24,7 @@ export const inlineLink =
 export function RecordStatus({ archived }: { archived: boolean }) {
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${archived ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}
+      className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold whitespace-nowrap ${archived ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}
     >
       {archived ? "Arquivado" : "Ativo"}
     </span>
@@ -141,12 +141,12 @@ export function DirectoryList({
         action={config.href}
         method="get"
         role="search"
-        className="mt-6 flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-4"
+        className="mt-6 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:flex sm:flex-wrap sm:items-end"
       >
         {customerId && (
           <input type="hidden" name="customer_id" value={customerId} />
         )}
-        <label className="grid min-w-[min(100%,13rem)] flex-1 gap-1.5 text-sm font-medium">
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium sm:min-w-[13rem] sm:flex-1">
           Buscar{" "}
           <Input
             name="q"
@@ -155,7 +155,7 @@ export function DirectoryList({
             defaultValue={query.get("q") ?? ""}
           />
         </label>
-        <label className="grid flex-1 gap-1.5 text-sm font-medium sm:flex-none">
+        <label className="grid min-w-0 gap-1.5 text-sm font-medium">
           Situação
           <select
             name="status"
@@ -168,7 +168,7 @@ export function DirectoryList({
           </select>
         </label>
         {directory === "catalogo" && (
-          <label className="grid flex-1 gap-1.5 text-sm font-medium sm:flex-none">
+          <label className="grid min-w-0 gap-1.5 text-sm font-medium">
             Tipo
             <select
               name="kind"
@@ -184,7 +184,7 @@ export function DirectoryList({
             </select>
           </label>
         )}
-        <Button type="submit" className="h-12">
+        <Button type="submit" className="h-12 justify-self-start">
           <Search aria-hidden="true" className="size-4" />
           Aplicar filtros
         </Button>
@@ -244,10 +244,10 @@ export function DirectoryList({
                   key={record.id}
                   className="grid gap-2 rounded-xl border border-border bg-card p-4"
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <Link
                       href={`${config.href}/${record.id}`}
-                      className={`${inlineLink} min-w-0 break-words`}
+                      className={`${inlineLink} grid min-h-11 min-w-0 content-center break-words`}
                     >
                       {recordName(record)}
                     </Link>

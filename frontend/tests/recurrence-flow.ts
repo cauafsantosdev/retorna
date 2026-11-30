@@ -20,7 +20,13 @@ const localDate = new Intl.DateTimeFormat("sv-SE", {
 export async function exerciseRecurrence(
   admin: Page,
   technician: Page,
-  order: { id: string; number: number; workflowId: string },
+  order: {
+    id: string;
+    number: number;
+    workflowId: string;
+    customerPath: string;
+    equipmentPath: string;
+  },
   mobile: boolean,
 ) {
   const orderPage = `/ordens/${order.id}`;
@@ -45,16 +51,6 @@ export async function exerciseRecurrence(
     name: "Finalizar OS",
     exact: true,
   });
-  await expect(finish).toBeDisabled();
-  const checklist = technician.getByRole("region", {
-    name: "Checklist técnico",
-  });
-  for (const item of await checklist.getByRole("listitem").all()) {
-    if (await item.getByText("Obrigatório", { exact: true }).isVisible()) {
-      await item.getByRole("checkbox").check();
-      await item.getByRole("button", { name: /Salvar/ }).click();
-    }
-  }
   await expect(finish).toBeEnabled();
   technician.once("dialog", (dialog) => dialog.accept());
   await finish.click();
@@ -68,6 +64,13 @@ export async function exerciseRecurrence(
     ).status(),
   ).toBe(403);
   await expect.poll(revenue).toBeGreaterThanOrEqual(initialRevenue + 95);
+
+  for (const path of [order.customerPath, order.equipmentPath]) {
+    await admin.goto(path);
+    await expect(
+      admin.getByRole("link", { name: new RegExp(`OS-${order.number}\\b`) }),
+    ).toHaveAttribute("href", orderPage);
+  }
 
   await admin.goto(orderPage);
   const estimate = mobile ? 869.31 : 947.83;

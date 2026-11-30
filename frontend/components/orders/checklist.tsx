@@ -72,7 +72,7 @@ export function OrderChecklist({
 
   return (
     <section className={panel} aria-labelledby="checklist-heading">
-      <h2 id="checklist-heading" className={heading}>
+      <h2 id="checklist-heading" tabIndex={-1} className={heading}>
         Checklist técnico
       </h2>
       {editable &&
@@ -121,7 +121,7 @@ export function OrderChecklist({
                 : `${pending} itens obrigatórios pendentes`}
             </p>
             <progress
-              className="w-full accent-primary"
+              className="h-2 w-full appearance-none overflow-hidden rounded-full bg-[#dbe8e4] [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-primary forced-colors:appearance-auto"
               max={items.length}
               value={completed}
               aria-label="Progresso do checklist"

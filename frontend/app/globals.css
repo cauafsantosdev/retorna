@@ -33,6 +33,10 @@ body {
   color: var(--foreground);
 }
 
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+
 @media (forced-colors: active) {
   input:disabled {
     border: 1px solid GrayText;
